@@ -38,7 +38,8 @@ ml = int(opt("--max-model-len", "8192"))
 def h(): return {}
 @app.get("/v1/models")
 def m(): return {"object": "list", "data": [{"id": served, "max_model_len": ml}]}
-def emb(t, d=2560):
+DEFAULT_DIMS = 1024 if "0.6b" in served else (4096 if "8b" in served else 2560)
+def emb(t, d=DEFAULT_DIMS):
     import numpy as np
     v = np.zeros(d)
     for i in range(len(t) - 1):
@@ -61,7 +62,7 @@ async def chat(r: Request):
 @app.post("/v1/embeddings")
 async def e(r: Request):
     b = await r.json(); inp = b["input"] if isinstance(b["input"], list) else [b["input"]]
-    d = b.get("dimensions") or 2560
+    d = b.get("dimensions") or DEFAULT_DIMS
     return {"data": [{"index": i, "embedding": emb(t)[:d]} for i, t in enumerate(inp)]}
 @app.post("/v1/rerank")
 @app.post("/rerank")
