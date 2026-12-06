@@ -1,10 +1,14 @@
 import os
+import hashlib
 import nbformat as nbf
 
 nb = nbf.v4.new_notebook()
 cells = []
 def md(s): cells.append(nbf.v4.new_markdown_cell(s.strip("\n")))
 def code(s): cells.append(nbf.v4.new_code_cell(s.strip("\n")))
+def writefile(src_name, dst):
+    body = open(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "stack", src_name)).read().rstrip("\n")
+    cells.append(nbf.v4.new_code_cell(f"%%writefile {dst}\n{body}\n"))
 
 md(r"""
 # 在 Google Colab 上部署 Qwen4-35B-A3B（vLLM + OpenAI 兼容 API + Cloudflare 隧道）
@@ -12,7 +16,7 @@ md(r"""
 **用法：** 运行时类型选 **G4 (RTX PRO 6000, 96GB)** → 菜单 `代码执行程序 / Runtime → 全部运行 / Run all`。
 最后一个 Cell（保活）会一直运行并每 60 秒打印状态，**不要手动中断**；用完后运行最底部的「停止与清理」Cell。
 
-**部署流程：** ① 配置 → ② 硬件校验与分支选择 → ③ 安装 vLLM / hf_transfer → ④ 安装 cloudflared → ⑤ 下载权重到本地盘 → ⑥ 启动 vLLM（带 API Key）→ ⑦ 启动公网隧道 → ⑧ 端到端验收 → ⑨ 交付信息 → ⑩ 保活 → ⑪ 停止与清理。
+**部署流程：** ① 配置 → ② 硬件校验与分支选择 → ③ 安装 vLLM / hf_transfer → ④ 安装 cloudflared → ⑤ 下载权重到本地盘 → ⑥ 启动 vLLM（只监听本机）→ ⑥b 启动鉴权网关 → ⑦ 启动公网隧道 → ⑧ 端到端验收 → ⑨ 交付信息 → ⑩ 保活 → ⑪ 停止与清理。
 
 > ⚠️ **与原需求不同、请务必留意的事实（已在 Hugging Face / vLLM 官方资料核实）**
 > - `Qwen/Qwen4-35B-A3B` 真实存在（Apache-2.0，2026-12-04 发布）。但它是 35B 激活 3B 的 MoE **外加 20B 的 N-gram 嵌入表 + 2B MTP**：BF16 仓库磁盘占用约 **113.7 GB**（GPU 常驻权重 ≈ 72.7 GB，N-gram 表 ≈ 41 GB 放在**主机内存**），并非 70GB。
@@ -41,7 +45,8 @@ CPU_OFFLOAD_GB_L4 = 6        # L4 分支：把一部分权重放 CPU 内存，�
 USE_MTP           = True     # 使用 checkpoint 自带的 MTP 投机解码（官方推荐；L4 分支自动关闭）
 EXTRA_VLLM_ARGS   = []       # 额外的 vllm serve 参数，例如 ["--max-num-seqs", "64"]
 VLLM_WHEEL_URL    = ""       # 留空=自动取 https://wheels.vllm.ai/nightly 最新 x86_64 轮子；也可填某个 commit 的轮子 URL 固定版本
-HOST, PORT        = "127.0.0.1", 8000
+HOST, PORT        = "127.0.0.1", 8000   # PORT = 鉴权网关（经 Cloudflare 隧道公开）
+VLLM_PORT         = 8001                # vLLM 只在本机监听，不直接暴露
 HEALTH_TIMEOUT_S  = 15 * 60  # vLLM 加载权重到服务就绪的超时（下载是单独的 Cell，不计入）
 
 # ---------------- 路径（全部在 Colab 本地盘，绝不挂载 Google Drive）----------------
@@ -52,6 +57,9 @@ VLLM_BIN = f"{VENV}/bin/vllm"
 VENV_PY = f"{VENV}/bin/python"
 VLLM_LOG = f"{WORKDIR}/vllm.log"
 TUNNEL_LOG = f"{WORKDIR}/tunnel.log"
+GATEWAY_LOG = f"{WORKDIR}/gateway.log"
+KEY_FILE = f"{WORKDIR}/API_KEY.txt"
+GW_CONFIG = f"{WORKDIR}/gateway_config.json"
 STATE_FILE = f"{WORKDIR}/state.json"
 os.makedirs(WORKDIR, exist_ok=True); os.makedirs(MODELS_DIR, exist_ok=True)
 
@@ -251,17 +259,19 @@ print("磁盘:", shutil.disk_usage("/content"))
 
 md(r"""
 ## ⑥ 启动 vLLM OpenAI 兼容服务（后台）
-- 生成高强度随机 `API_KEY`（`clk-...`），通过 `--api-key` 强制校验（`/v1/*` 全部需要 `Authorization: Bearer`）。
-- 仅监听 `127.0.0.1:8000`，日志写入 `vllm.log`。
+- 生成高强度随机 `API_KEY`（`clk-...`），写入 `/content/qwen4/API_KEY.txt`（权限 600）。**不使用 vLLM 自带的 `--api-key`**：它只保护 `/v1/*`，`/invocations`、`/tokenize`、`/metrics` 等路由即使设了 Key 也对外开放；改由下一个 Cell 的网关对**所有**路由校验 Key。
+- vLLM 只监听 `127.0.0.1:8001`，日志写入 `vllm.log`。
 - 开启 tool calling（`--enable-auto-tool-choice --tool-call-parser qwen4`）与思考内容解析（`--reasoning-parser qwen4`）。
 - 轮询 `/health` 最长 15 分钟，失败时打印日志尾部。
 """)
 code(r'''
 API_KEY = "clk-" + secrets.token_urlsafe(32)
+_fd = os.open(KEY_FILE, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)   # 创建时就是 600，没有先公开再改权限的窗口
+with os.fdopen(_fd, "w") as _f:
+    _f.write(API_KEY)
 
 cmd = [VLLM_BIN, "serve", MODEL_DIR,
-       "--host", HOST, "--port", str(PORT),
-       "--api-key", API_KEY,
+       "--host", HOST, "--port", str(VLLM_PORT),
        "--served-model-name", SERVED_NAME,
        "--trust-remote-code",
        "--enable-prefix-caching",
@@ -281,11 +291,11 @@ cmd += list(EXTRA_VLLM_ARGS)
 env = dict(os.environ)
 env.update({"VLLM_NO_USAGE_STATS": "1", "VLLM_ENGINE_READY_TIMEOUT_S": "1800", "HF_HUB_OFFLINE": "1",
             "PATH": f"{VENV}/bin:" + env.get("PATH", "")})
-print("启动命令（API Key 已隐藏）:\n ", " ".join(("***" if c == API_KEY else c) for c in cmd))
+print("启动命令:\n ", " ".join(cmd))
 
 logf = open(VLLM_LOG, "w")
 vllm_proc = subprocess.Popen(cmd, stdout=logf, stderr=subprocess.STDOUT, env=env, start_new_session=True)
-save_state(vllm_pid=vllm_proc.pid, api_key=API_KEY, port=PORT)
+save_state(vllm_pid=vllm_proc.pid, vllm_port=VLLM_PORT)
 print("vLLM PID:", vllm_proc.pid, "| 日志:", VLLM_LOG)
 
 import requests
@@ -296,7 +306,7 @@ while time.time() - t0 < HEALTH_TIMEOUT_S:
         print(tail(VLLM_LOG, 120))
         raise RuntimeError("vLLM 启动失败，见上方日志（常见原因：显存/主机内存不足、vLLM 版本太旧、CUDA 驱动不匹配）")
     try:
-        if requests.get(f"http://{HOST}:{PORT}/health", timeout=3).status_code == 200:
+        if requests.get(f"http://{HOST}:{VLLM_PORT}/health", timeout=3).status_code == 200:
             ready = True; break
     except Exception:
         pass
@@ -308,8 +318,42 @@ if not ready:
     print(tail(VLLM_LOG, 120))
     raise TimeoutError(f"{HEALTH_TIMEOUT_S//60} 分钟内 vLLM 未就绪，见上方日志尾部")
 print(f"✅ vLLM 已就绪，用时 {time.time()-t0:.0f}s")
-r = requests.get(f"http://{HOST}:{PORT}/v1/models", headers={"Authorization": f"Bearer {API_KEY}"}, timeout=10)
-print("本地 /v1/models:", r.status_code, [x["id"] for x in r.json()["data"]])
+r = requests.get(f"http://{HOST}:{VLLM_PORT}/v1/models", timeout=10)
+print("本地 vLLM /v1/models:", r.status_code, [x["id"] for x in r.json()["data"]])
+''')
+
+md(r"""
+## ⑥b 启动鉴权网关（对所有路由校验 Key，只有它经隧道公开）
+网关是 `stack/gateway.py`（和全家桶用的同一份）：除 `/health` 外，**任何**路径不带 Key 都是 401，已知路由再转发给 vLLM。
+""")
+writefile("gateway.py", "/content/qwen4/gateway.py")
+code(r'''
+run([sys.executable, "-m", "uv", "pip", "install", "--python", VENV_PY, "-q",
+     "fastapi>=0.115", "uvicorn>=0.30", "httpx>=0.27", "python-multipart>=0.0.9"])
+gw_cfg = {"api_key_file": KEY_FILE, "transcode_audio": False,
+          "models": [{"id": SERVED_NAME, "role": "chat", "port": VLLM_PORT, "backend_model": SERVED_NAME, "core": True,
+                      "root": MODEL_ID, "max_model_len": MAX_MODEL_LEN, "endpoint": "/v1/chat/completions"}]}
+json.dump(gw_cfg, open(GW_CONFIG, "w"), indent=1)
+gw_env = dict(os.environ, GATEWAY_CONFIG=GW_CONFIG, GATEWAY_HOST=HOST, GATEWAY_PORT=str(PORT))
+gw_proc = subprocess.Popen([VENV_PY, f"{WORKDIR}/gateway.py"], stdout=open(GATEWAY_LOG, "w"), stderr=subprocess.STDOUT,
+                           env=gw_env, start_new_session=True)
+save_state(gateway_pid=gw_proc.pid)
+t0 = time.time(); gw_ok = False
+while time.time() - t0 < 60:
+    if gw_proc.poll() is not None:
+        print(tail(GATEWAY_LOG, 40)); raise RuntimeError("网关进程退出，见上方日志")
+    try:
+        if requests.get(f"http://{HOST}:{PORT}/health", timeout=3).status_code == 200:
+            gw_ok = True; break
+    except Exception:
+        pass
+    time.sleep(2)
+assert gw_ok, "网关 60 秒内未就绪：" + tail(GATEWAY_LOG, 40)
+_no = requests.get(f"http://{HOST}:{PORT}/v1/models", timeout=5).status_code
+_yes = requests.get(f"http://{HOST}:{PORT}/v1/models", headers={"Authorization": f"Bearer {API_KEY}"}, timeout=5).status_code
+print("本机检查：不带 Key →", _no, "| 带 Key →", _yes)
+assert _no == 401 and _yes == 200, "网关 Key 校验异常，已停止（没有开隧道）"
+print("鉴权网关就绪 ✅")
 ''')
 
 md("## ⑦ 启动 Cloudflare 公网隧道并提取地址")
@@ -366,7 +410,16 @@ print("2) 不带 Key:", r_nokey.status_code, "| 错误 Key:", r_bad.status_code)
 assert r_nokey.status_code == 401 and r_bad.status_code == 401, "❌ 隧道未强制校验 API Key！请立即运行最底部的停止 Cell"
 r_nokey2 = requests.post(f"{BASE_URL}/chat/completions", json={"model": SERVED_NAME, "messages": [{"role": "user", "content": "hi"}]}, timeout=15)
 assert r_nokey2.status_code == 401, "❌ chat/completions 未校验 Key！"
-print("   ✅ 未授权请求均被拒绝 (401)")
+# vLLM 自带的 --api-key 不保护的路由：经网关必须同样 401（不带 Key / 错 Key）
+_leaky = []
+for _meth, _path in [("POST", "/invocations"), ("POST", "/tokenize"), ("POST", "/detokenize"), ("GET", "/metrics"),
+                     ("GET", "/server_info"), ("POST", "/v1/completions"), ("GET", "/")]:
+    for _hdr in ({}, {"Authorization": "Bearer clk-wrong"}):
+        _rr = requests.request(_meth, PUBLIC_URL + _path, json={"model": SERVED_NAME}, headers=_hdr, timeout=20)
+        if _rr.status_code != 401:
+            _leaky.append((_meth, _path, _rr.status_code))
+assert not _leaky, f"❌ 有路由没有强制校验 Key：{_leaky}。请立即运行最底部的停止 Cell"
+print("   ✅ 未授权请求均被拒绝 (401)，包括 /invocations、/tokenize、/metrics")
 
 # 3) 非流式
 body = {"model": SERVED_NAME, "messages": [{"role": "user", "content": "用一句话介绍你自己。"}],
@@ -448,7 +501,7 @@ print("""
    然后自动 runtime.unassign() 断开并释放 Colab 运行时。
 2) 或者手动：菜单『代码执行程序 → 断开连接并删除运行时』。
 3) 注意：trycloudflare 地址每次重启都会变；公网地址只有拿到 API Key 的人能调用（401 校验），但请勿公开分享 Key。
-   注：vLLM 的 /health 端点不受 --api-key 保护（只返回 200，无数据），其余 /v1/* 均需 Key。
+   注：网关对除 /health（只返回状态，无数据）以外的所有路由校验 Key；vLLM 本身只监听 127.0.0.1。
 """)
 ''')
 
@@ -476,9 +529,12 @@ try:
             h = f"ERR({type(e).__name__})"
         v_alive = vllm_proc.poll() is None
         t_alive = tunnel_proc.poll() is None
-        print(f"[{time.strftime('%H:%M:%S')}] vLLM health={h} proc={'up' if v_alive else 'DOWN'} | tunnel={'up' if t_alive else 'DOWN'} | {gpu_line()}", flush=True)
+        g_alive = gw_proc.poll() is None
+        print(f"[{time.strftime('%H:%M:%S')}] gateway health={h} vLLM={'up' if v_alive else 'DOWN'} gateway={'up' if g_alive else 'DOWN'} | tunnel={'up' if t_alive else 'DOWN'} | {gpu_line()}", flush=True)
         if not v_alive:
             print("❌ vLLM 进程已退出，日志尾部：\n" + tail(VLLM_LOG, 60)); break
+        if not g_alive:
+            print("❌ 网关已退出，日志尾部：\n" + tail(GATEWAY_LOG, 30)); break
         if not t_alive:
             print("❌ cloudflared 已退出，日志尾部：\n" + tail(TUNNEL_LOG, 30)); break
         time.sleep(60)
@@ -500,7 +556,7 @@ if not STOP_NOW:
 else:
     import signal, os, json, time, subprocess
     st = json.load(open("/content/qwen4/state.json")) if os.path.exists("/content/qwen4/state.json") else {}
-    for key in ("tunnel_pid", "vllm_pid"):
+    for key in ("tunnel_pid", "gateway_pid", "vllm_pid"):
         pid = st.get(key)
         if not pid: continue
         try:
@@ -511,7 +567,7 @@ else:
         except Exception as e:
             print("kill 失败:", key, pid, e)
     time.sleep(8)
-    for pat in ("cloudflared tunnel", "vllm serve", "VLLM::"):
+    for pat in ("cloudflared tunnel", "vllm serve", "VLLM::", "/content/qwen4/gateway.py"):
         subprocess.run(["pkill", "-9", "-f", pat])
     time.sleep(3)
     print(subprocess.run(["nvidia-smi", "--query-gpu=memory.used,memory.total", "--format=csv"], capture_output=True, text=True).stdout)
@@ -522,6 +578,9 @@ else:
         runtime.unassign()
 ''')
 
+# deterministic cell ids so rebuilding never produces noise diffs (CI checks the notebooks are up to date)
+for _i, _c in enumerate(cells):
+    _c["id"] = hashlib.sha1(f"deploy_single_qwen4.ipynb:{_i}".encode()).hexdigest()[:8]
 nb["cells"] = cells
 nb["metadata"] = {
     "accelerator": "GPU",

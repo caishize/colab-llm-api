@@ -9,6 +9,7 @@ and are embedded as %%writefile cells; tests in ./stack/tests run them locally a
 """
 import argparse
 import os
+import hashlib
 import nbformat as nbf
 
 _ap = argparse.ArgumentParser()
@@ -541,7 +542,8 @@ if os.path.exists(KEY_FILE) and open(KEY_FILE).read().strip().startswith("clk-")
     print("沿用已有 API Key（在", KEY_FILE, "）")
 else:
     API_KEY = "clk-" + secrets.token_urlsafe(32)
-    with open(KEY_FILE, "w") as f:
+    _fd = os.open(KEY_FILE, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)   # 创建时就是 600，没有先公开再改权限的窗口
+    with os.fdopen(_fd, "w") as f:
         f.write(API_KEY)
     print("已生成新的 API Key，写入", KEY_FILE)
 os.chmod(KEY_FILE, 0o600)
@@ -989,9 +991,11 @@ with client.audio.speech.with_streaming_response.create(model="{TTS_NAME}", voic
     resp.stream_to_file("out.mp3")
 """
 if asr_model:
+    _asr_file = "out.mp3" if "tts" in SERVICES else "audio.mp3"   # 没有配音时，没有 out.mp3，换成用户自己的音频文件
+    _asr_note = "" if "tts" in SERVICES else "；把 audio.mp3 换成你自己的音频文件"
     py += f"""
-# 5) 语音识别（wav/mp3/ogg/m4a 都行，网关会自动转码）
-print(client.audio.transcriptions.create(model="{asr_model}", file=open("out.mp3", "rb"), language="zh").text)
+# 5) 语音识别（wav/mp3/ogg/m4a 都行，网关会自动转码）{_asr_note}
+print(client.audio.transcriptions.create(model="{asr_model}", file=open("{_asr_file}", "rb"), language="zh").text)
 """
 print("\n# ---- Python（pip install openai requests）----\n" + py)
 
@@ -1056,6 +1060,7 @@ try:
             elif k not in warned:
                 warned.add(k); print(f"⚠️ 可选服务 {k} 已退出（其它服务继续），日志尾部：\n" + tail(f"{LOGS}/{k}.log", 30))
         if any(k in CRITICAL for k in dead):
+            print("⚠️ 关键进程已退出，服务已不可用，但运行时仍在计费：看完日志后请运行最底部『停止与清理』Cell（STOP_NOW=True）释放运行时。")
             break
         time.sleep(60)
 except KeyboardInterrupt:
@@ -1119,6 +1124,9 @@ if SERVICES_PROFILE == "llm":
     apply_llm_only_profile(_cell, _sub, PROFILE)
 
 nb_name = f"deploy_llm_{PROFILE}.ipynb" if SERVICES_PROFILE == "llm" else f"deploy_stack_{PROFILE}.ipynb"
+# deterministic cell ids so rebuilding never produces noise diffs (CI checks the notebooks are up to date)
+for _i, _c in enumerate(cells):
+    _c["id"] = hashlib.sha1(f"{nb_name}:{_i}".encode()).hexdigest()[:8]
 nb["cells"] = cells
 nb["metadata"] = {
     "accelerator": "GPU",
