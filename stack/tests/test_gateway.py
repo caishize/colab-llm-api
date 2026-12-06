@@ -35,7 +35,10 @@ def check(name, cond, extra=""):
 try:
     for _ in range(60):
         try:
-            requests.get(f"{B}/health", timeout=1); requests.get("http://127.0.0.1:18005/health", timeout=1); break
+            requests.get(f"{B}/health", timeout=1)   # gateway up, and every stub backend up (avoids a startup race)
+            for p in P.values():
+                requests.get(f"http://127.0.0.1:{p}/health", timeout=1)
+            break
         except Exception: time.sleep(0.3)
     r = requests.get(f"{B}/health"); check("health no auth -> 200/503 json", r.status_code in (200, 503) and "services" in r.json(), r.text)
     check("health core ok", r.json()["status"] == "ok", r.text)
