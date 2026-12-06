@@ -6,7 +6,7 @@ on:
 jobs:
   test:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -20,6 +20,7 @@ jobs:
           python tools/build_stack_notebook.py --gpu a100
           python tools/build_stack_notebook.py --gpu a100 --services llm
           python tools/build_single_model_notebook.py
+          python tools/build_configurable_notebook.py
           git diff --exit-code notebooks
       - name: Notebooks contain no outputs / execution counts
         run: |
@@ -35,9 +36,10 @@ jobs:
           if git grep -nIE "clk-[A-Za-z0-9_-]{16,}|hf_[A-Za-z0-9]{30,}|sk-[A-Za-z0-9]{20,}|AIza[0-9A-Za-z_-]{30,}|gh[pousr]_[A-Za-z0-9]{30,}" -- . ':!ci'; then
             echo "possible secret committed"; exit 1
           fi
-      - name: Unit tests (gateway, TTS server, reranker template)
+      - name: Unit tests (planner, gateway, TTS server, reranker template)
         working-directory: stack/tests
         run: |
+          python test_planner.py
           python test_gateway.py
           python test_tts_server.py
           python test_reranker_template.py
@@ -48,6 +50,7 @@ jobs:
           NB_NAME=deploy_stack_a100.ipynb python check_notebook.py
           NB_NAME=deploy_llm_a100.ipynb python check_notebook.py
           NB_NAME=deploy_single_qwen4.ipynb python check_notebook.py
+          NB_NAME=deploy_configurable.ipynb python check_notebook.py
       - name: Fake-GPU dry runs (whole notebook, no GPU)
         working-directory: stack/tests
         run: |
@@ -56,3 +59,6 @@ jobs:
           python dryrun_notebook.py a100-40gb
           python dryrun_notebook.py a100-fp8crash
           python dryrun_notebook.py a100-llm
+      - name: Fake-GPU dry runs of the configurable notebook (GPU x preset / config scenarios)
+        working-directory: stack/tests
+        run: python dryrun_configurable.py
