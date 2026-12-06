@@ -8,6 +8,7 @@
 | 打开 Notebook（在 Colab 里运行） | GPU |
 |---|---|
 | [![Open in Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/caishize/colab-llm-api/blob/main/notebooks/deploy_configurable.ipynb) `deploy_configurable.ipynb` | **推荐：可配置部署**。选预设或自己列模型（大模型/决策模型、向量、重排、语音识别、配音），自动适配分到的 T4 / L4 / A100 40/80GB / H100 / G4，放不下在下载前就停并给出建议。见 [docs/config.zh.md](docs/config.zh.md)。⚠️ 只在假 GPU 上演练过 |
+| [![Open in Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/caishize/colab-llm-api/blob/main/notebooks/deploy_comfyui_video.ipynb) `deploy_comfyui_video.ipynb` | **视频生成（ComfyUI）**：Z-Image-Turbo 关键帧 + Wan 2.2 I2V 14B，分镜表 → 约 2 分钟 720p 视频存到 Drive；L4 首选、T4 可用，可多个运行时并行。见 [docs/video.zh.md](docs/video.zh.md)。⚠️ 只在假 GPU / 假 ComfyUI 上演练过 |
 | [![Open in Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/caishize/colab-llm-api/blob/main/notebooks/deploy_llm_a100.ipynb) `deploy_llm_a100.ipynb` | （旧版，仍可用）**只部署决策大模型**（A100 **80GB**，整卡给 Qwen4，优先 131072 上下文）。用法见 [docs/llm-a100.zh.md](docs/llm-a100.zh.md)。⚠️ 只在假 GPU 上演练过，**还没在真卡上跑过**（全家桶那次真机实测用的是 0.57 显存比例；LLM-only 的 0.90 / 131072 没验证）|
 | [![Open in Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/caishize/colab-llm-api/blob/main/notebooks/deploy_stack_a100.ipynb) `deploy_stack_a100.ipynb` | （旧版，仍可用）全家桶（A100 **80GB**；大模型/向量/重排/语音识别在真卡上跑通过一次，**配音未验证**）。只要大模型时可在 ① 把 `SERVICES_SET` 改成 `"llm"` |
 | [![Open in Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/caishize/colab-llm-api/blob/main/notebooks/deploy_stack_h100.ipynb) `deploy_stack_h100.ipynb` | （旧版，仍可用）全家桶（H100 80GB / G4 96GB；只在假 GPU 上跑通，没在真 H100 上测过） |
@@ -56,6 +57,20 @@ CONFIG_SOURCE = ""         # 也可以给 JSON/YAML 文件路径或 URL
 | auto | qwen3-4b awq 32k | qwen3-8b fp8 32k | qwen3-30b-a3b gptq-moe 32k | qwen4-35b-a3b fp8 128k | qwen4-35b-a3b fp8 128k | qwen4-35b-a3b fp8 128k |
 
 字段说明、模型目录、规划规则和需要真卡验证的地方见 [docs/config.zh.md](docs/config.zh.md)（[English](docs/config.md)）。下面的「快速开始」说的是旧版专用 Notebook，仍然可用。
+
+### 视频生成（ComfyUI，小卡可跑）
+打开 `deploy_comfyui_video.ipynb`，*更改运行时类型* 选 **L4**（没有就选 T4，并打开**高 RAM**），只改 Cell ① 后 *全部运行*：
+```python
+MODE = "all"                 # all / render / stitch（stitch 在 CPU 运行时也能跑）
+STAGE = "preview"            # preview = 每个主题 4 镜约 19 秒；full = 26 镜约 2 分钟
+THEMES = ["jiangnan_watertown", "modern_city", "teahouse_bookstore", "mountain_lake"]
+RUN_ID = ""                  # 留空 = f"{STAGE}-v1"；并行时所有标签页要一样
+SHARD_INDEX, SHARD_COUNT = 0, 1   # 开 N 个标签页并行：SHARD_COUNT=N，SHARD_INDEX=0..N-1
+```
+流程：安装 ComfyUI → 按 GPU 下载模型（约 57 GB）→ 每个镜头先用 Z-Image-Turbo 出写实关键帧，再用 Wan 2.2 I2V 生成 5 秒片段 → ffmpeg 交叉淡化拼接 → 存到 `MyDrive/colab-llm-api/video/<RUN_ID>/<主题>/<stage>_final.mp4`。
+最后打印 `✅ 全部完成 / ALL DONE` 就是完成了。内置 4 个中国风主题（上海的一天、江南水乡汉服风、书店与茶馆、西湖与桂林），女主角是同一位自然淡妆的东方女生。
+估算（社区数据，未实测）：L4 约 4 分钟一段；4 个主题的预览（16 段）1/2/3/4 张 L4 约 84/52/44/36 分钟；一个主题的完整版（26 段）约 124/72/56/48 分钟。
+ComfyUI 默认只监听本机；`EXPOSE_UI=True` 才会通过带 Key 的代理开放界面。详见 [docs/video.zh.md](docs/video.zh.md)（[English](docs/video.md)）。
 
 ### 快速开始（旧版专用 Notebook）
 **只要一个决策大模型**（推荐接入自己的应用）：点上面的 `deploy_llm_a100.ipynb`，约 30–60 分钟，下载约 60GB。步骤相同，⑬ 会打印 Base URL、Key 和环境变量块。说明见 [docs/llm-a100.zh.md](docs/llm-a100.zh.md)。
@@ -136,12 +151,12 @@ Google 没有公布官方费率，下面是社区报告的**大致**数字（会
 
 ### 仓库结构
 ```
-notebooks/   生成好的 Notebook（无输出）：deploy_configurable（推荐）/ deploy_llm_a100 / deploy_stack_a100 / deploy_stack_h100 / deploy_single_qwen4（旧版）
-tools/       构建脚本：build_configurable_notebook.py、build_stack_notebook.py [--gpu a100] [--services llm]、a100_profile.py、llm_only_profile.py、build_single_model_notebook.py、rerank_selftest.py
-stack/       被内嵌进 Notebook 的源码：planner.py（模型目录 + 预设 + 规划器）、gateway.py、tts_server.py、fw_server.py、qwen3_reranker.jinja
-stack/tests/ 离线测试（不需要 GPU；都是可直接 `python xxx.py` 运行的脚本，不依赖 pytest）：规划器、网关、TTS 服务、重排模板、Notebook 静态检查、假 GPU 全流程演练
+notebooks/   生成好的 Notebook（无输出）：deploy_configurable（推荐）/ deploy_comfyui_video（视频）/ deploy_llm_a100 / deploy_stack_a100 / deploy_stack_h100 / deploy_single_qwen4（旧版）
+tools/       构建脚本：build_configurable_notebook.py、build_video_notebook.py、build_stack_notebook.py [--gpu a100] [--services llm]、a100_profile.py、llm_only_profile.py、build_single_model_notebook.py、rerank_selftest.py
+stack/       被内嵌进 Notebook 的源码：planner.py（模型目录 + 预设 + 规划器）、video_pipeline.py + video_shotlists/（视频流水线和分镜表）、comfy_proxy.py（ComfyUI 的 Key 代理）、gateway.py、tts_server.py、fw_server.py、qwen3_reranker.jinja
+stack/tests/ 离线测试（不需要 GPU；都是可直接 `python xxx.py` 运行的脚本，不依赖 pytest）：规划器、网关、TTS 服务、重排模板、视频流水线（分镜表/分片/续跑/拼接/代理）、Notebook 静态检查、假 GPU（及假 ComfyUI）全流程演练
 ci/          GitHub Actions 工作流（离线测试）：复制到 `.github/workflows/ci.yml` 即可启用（见下）
-docs/        使用指南、模型与显存、GPU 与成本、Flow、安全、已知问题、评测经验
+docs/        使用指南、视频生成、模型与显存、GPU 与成本、Flow、安全、已知问题、评测经验
 ```
 **启用 CI**：把 `ci/offline-tests.workflow.yml` 复制为 `.github/workflows/ci.yml` 提交即可（它会重新生成 Notebook 并要求无差异、检查无输出、跑全部离线测试和假 GPU 演练、再扫一遍有没有提交 Key）。推送 workflow 文件需要带 `workflow` 权限的 token，所以工作流默认放在 `ci/`。
 
@@ -150,10 +165,11 @@ docs/        使用指南、模型与显存、GPU 与成本、Flow、安全、�
 pip install -r requirements-dev.txt          # 还需要 ffmpeg
 python tools/build_stack_notebook.py && python tools/build_stack_notebook.py --gpu a100
 python tools/build_stack_notebook.py --gpu a100 --services llm && python tools/build_single_model_notebook.py
-python tools/build_configurable_notebook.py
+python tools/build_configurable_notebook.py && python tools/build_video_notebook.py
 cd stack/tests && python test_planner.py && python test_gateway.py && python test_tts_server.py && python test_reranker_template.py
 NB_NAME=deploy_llm_a100.ipynb python check_notebook.py && python dryrun_notebook.py a100-llm
 NB_NAME=deploy_configurable.ipynb python check_notebook.py && python dryrun_configurable.py
+python test_video_pipeline.py && NB_NAME=deploy_comfyui_video.ipynb python check_notebook.py && python dryrun_video.py
 ```
 Notebook 的 Cell id 是确定性的（由 Notebook 名和序号生成），所以重新生成后 `git diff notebooks` 为空才说明和源码一致。
 
@@ -186,6 +202,13 @@ Preset × GPU fit (LLM, quantization, starting context; `no` = rejected by the p
 | auto | qwen3-4b awq 32k | qwen3-8b fp8 32k | qwen3-30b-a3b gptq-moe 32k | qwen4-35b-a3b fp8 128k | qwen4-35b-a3b fp8 128k | qwen4-35b-a3b fp8 128k |
 
 Fields, catalog, planner rules and what still needs real-GPU checks: [docs/config.md](docs/config.md). The older single-purpose notebooks below still work (legacy).
+
+### Video generation (ComfyUI, small GPUs)
+Open `deploy_comfyui_video.ipynb`, pick an **L4** runtime (T4 as a fallback, with **High-RAM**), edit cell ① (`MODE`, `STAGE` = `preview`/`full`, `THEMES`, `RUN_ID`, `SHARD_INDEX`/`SHARD_COUNT`) and *Run all*.
+It installs ComfyUI, downloads models for the detected GPU (~57 GB), renders a photoreal Z-Image-Turbo keyframe and then a 5 s Wan 2.2 I2V 14B clip for every shot, crossfades the clips with ffmpeg, and saves `MyDrive/colab-llm-api/video/<RUN_ID>/<theme>/<stage>_final.mp4`. It is done when it prints `✅ 全部完成 / ALL DONE`.
+Four built-in Chinese-style themes share one natural-looking East-Asian lead. Several Colab tabs can render shards of the same run in parallel, and `MODE="stitch"` works on a CPU runtime.
+Estimates (community data, not measured): about 4 min per clip on an L4. The 16-clip preview takes ~84/52/44/36 min and a 26-clip full theme takes ~124/72/56/48 min on 1/2/3/4 L4s.
+ComfyUI listens on localhost only. `EXPOSE_UI=True` adds a key-protected proxy. Details: [docs/video.md](docs/video.md). **Only exercised against a fake GPU and a fake ComfyUI so far.**
 
 ### Quick start (legacy single-purpose notebooks)
 **LLM only** (recommended if you just need a chat/completions endpoint): open `deploy_llm_a100.ipynb`, *Runtime → Change runtime type* → **A100** 80GB + High-RAM, then *Run all* (≈30–60 min, ~60GB download). Cell ⑬ prints the Base URL, API key and an env block. Details: [docs/llm-a100.zh.md](docs/llm-a100.zh.md). Status: only exercised against a fake GPU so far, **not yet on real hardware** (the one real A100 run was the full stack at a 0.57 memory share).
