@@ -7,10 +7,11 @@
 
 | 打开 Notebook（在 Colab 里运行） | GPU |
 |---|---|
-| [![Open in Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/caishize/colab-llm-api/blob/main/notebooks/deploy_llm_a100.ipynb) `deploy_llm_a100.ipynb` | **只部署决策大模型**（A100 **80GB**，整卡给 Qwen4，优先 131072 上下文）。用法见 [docs/llm-a100.zh.md](docs/llm-a100.zh.md)。⚠️ 只在假 GPU 上演练过，**还没在真卡上跑过**（全家桶那次真机实测用的是 0.57 显存比例；LLM-only 的 0.90 / 131072 没验证）|
-| [![Open in Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/caishize/colab-llm-api/blob/main/notebooks/deploy_stack_a100.ipynb) `deploy_stack_a100.ipynb` | 全家桶（A100 **80GB**；大模型/向量/重排/语音识别在真卡上跑通过一次，**配音未验证**）。只要大模型时可在 ① 把 `SERVICES_SET` 改成 `"llm"` |
-| [![Open in Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/caishize/colab-llm-api/blob/main/notebooks/deploy_stack_h100.ipynb) `deploy_stack_h100.ipynb` | 全家桶（H100 80GB / G4 96GB；只在假 GPU 上跑通，没在真 H100 上测过） |
-| [![Open in Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/caishize/colab-llm-api/blob/main/notebooks/deploy_single_qwen4.ipynb) `deploy_single_qwen4.ipynb` | 旧的 G4 96GB / BF16 单模型方案（未在真卡上测过），**A100 上不能直接跑**；请改用 `deploy_llm_a100` |
+| [![Open in Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/caishize/colab-llm-api/blob/main/notebooks/deploy_configurable.ipynb) `deploy_configurable.ipynb` | **推荐：可配置部署**。选预设或自己列模型（大模型/决策模型、向量、重排、语音识别、配音），自动适配分到的 T4 / L4 / A100 40/80GB / H100 / G4，放不下在下载前就停并给出建议。见 [docs/config.zh.md](docs/config.zh.md)。⚠️ 只在假 GPU 上演练过 |
+| [![Open in Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/caishize/colab-llm-api/blob/main/notebooks/deploy_llm_a100.ipynb) `deploy_llm_a100.ipynb` | （旧版，仍可用）**只部署决策大模型**（A100 **80GB**，整卡给 Qwen4，优先 131072 上下文）。用法见 [docs/llm-a100.zh.md](docs/llm-a100.zh.md)。⚠️ 只在假 GPU 上演练过，**还没在真卡上跑过**（全家桶那次真机实测用的是 0.57 显存比例；LLM-only 的 0.90 / 131072 没验证）|
+| [![Open in Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/caishize/colab-llm-api/blob/main/notebooks/deploy_stack_a100.ipynb) `deploy_stack_a100.ipynb` | （旧版，仍可用）全家桶（A100 **80GB**；大模型/向量/重排/语音识别在真卡上跑通过一次，**配音未验证**）。只要大模型时可在 ① 把 `SERVICES_SET` 改成 `"llm"` |
+| [![Open in Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/caishize/colab-llm-api/blob/main/notebooks/deploy_stack_h100.ipynb) `deploy_stack_h100.ipynb` | （旧版，仍可用）全家桶（H100 80GB / G4 96GB；只在假 GPU 上跑通，没在真 H100 上测过） |
+| [![Open in Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/caishize/colab-llm-api/blob/main/notebooks/deploy_single_qwen4.ipynb) `deploy_single_qwen4.ipynb` | （旧版）旧的 G4 96GB / BF16 单模型方案（未在真卡上测过），**A100 上不能直接跑**；请改用 `deploy_llm_a100` |
 
 > ⚠️ 个人/开发用途。Colab 不是用来永久托管服务的：会话有时长上限、可能被回收，请遵守 [Google Colab 服务条款](https://research.google.com/colaboratory/tos_v3.html)。本项目与 Google、Alibaba/Qwen 无关。
 
@@ -25,7 +26,38 @@ Gemini 的部分订阅（例如 Ultra）附带 Colab Pro / Pro+ 和每月的计�
 
 > Gemini 订阅里的 **Flow 积分**只能在 Flow 网站里用，**没有官方 API**，所以不在这套 API 里。怎么用见 [docs/flow.md](docs/flow.md)。
 
-### 快速开始
+### 可配置部署（推荐）
+打开 `deploy_configurable.ipynb`，只改 Cell ①：
+```python
+PRESET = "decision-auto"   # full-stack / decision-llm / decision-auto / voice / rag-mid / rag-small / llm-small / auto
+CONFIG = None              # 或自己列服务（覆盖 PRESET）：
+# CONFIG = {"services": [
+#     {"role": "llm",    "model": "qwen3-8b", "name": "decision"},
+#     {"role": "embed",  "model": "qwen3-embedding-0.6b"},
+#     {"role": "asr",    "model": "qwen3-asr-1.7b"},                   # T4 上自动换 faster-whisper
+#     {"role": "tts",    "model": "cosyvoice3-0.5b", "optional": True},
+# ]}
+CONFIG_SOURCE = ""         # 也可以给 JSON/YAML 文件路径或 URL
+```
+然后 *全部运行*。Cell ② 识别 GPU（T4 16GB / L4 24GB / A100 40/80GB / H100 80GB / G4 96GB；不支持 TPU），按卡选量化（A100 上 FP8 走 Marlin、T4 上用 AWQ + `--dtype half`）、上下文和显存比例；
+**放不下就在下载前停下**，并列出这张卡能用的预设和能放下这个配置的更大的卡。之后和原来一样：一把 Key、一个网关、一条隧道、验收、⑩ 打印环境变量块（`CHAT_MODEL` / `EMBEDDING_MODEL` 等）。
+
+预设 × GPU 适配表（格子里是大模型、量化和起始上下文；`no` = 规划阶段直接拒绝；**都只是离线估算，没在真卡上验证**）：
+
+| preset | T4 | L4 | A100-40GB | A100-80GB | H100 | G4 |
+|---|---|---|---|---|---|---|
+| full-stack | no | no | no | qwen4-35b-a3b fp8 128k | qwen4-35b-a3b fp8 128k | qwen4-35b-a3b fp8 128k |
+| decision-llm | no | no | no | qwen4-35b-a3b fp8 128k | qwen4-35b-a3b fp8 128k | qwen4-35b-a3b fp8 128k |
+| decision-auto | qwen3-8b awq 32k | qwen3-8b fp8 32k | qwen3-30b-a3b-instruct-2507 fp8 32k | qwen4-35b-a3b fp8 128k | qwen4-35b-a3b fp8 128k | qwen4-35b-a3b fp8 128k |
+| voice | ok (ASR: faster-whisper-large-v3) | ok | ok | ok | ok | ok |
+| rag-mid | no | no | qwen3-30b-a3b gptq-moe 32k | qwen3-30b-a3b-instruct-2507 fp8 64k | qwen3-30b-a3b-instruct-2507 fp8 64k | qwen3-30b-a3b-instruct-2507 fp8 64k |
+| rag-small | qwen3-4b awq 32k | qwen3-8b fp8 32k | qwen3-8b fp8 32k | qwen3-8b fp8 32k | qwen3-8b fp8 32k | qwen3-8b fp8 32k |
+| llm-small | qwen3-8b awq 32k | qwen3-8b fp8 32k | qwen3-8b fp8 32k | qwen3-8b fp8 32k | qwen3-8b fp8 32k | qwen3-8b fp8 32k |
+| auto | qwen3-4b awq 32k | qwen3-8b fp8 32k | qwen3-30b-a3b gptq-moe 32k | qwen4-35b-a3b fp8 128k | qwen4-35b-a3b fp8 128k | qwen4-35b-a3b fp8 128k |
+
+字段说明、模型目录、规划规则和需要真卡验证的地方见 [docs/config.zh.md](docs/config.zh.md)（[English](docs/config.md)）。下面的「快速开始」说的是旧版专用 Notebook，仍然可用。
+
+### 快速开始（旧版专用 Notebook）
 **只要一个决策大模型**（推荐接入自己的应用）：点上面的 `deploy_llm_a100.ipynb`，约 30–60 分钟，下载约 60GB。步骤相同，⑬ 会打印 Base URL、Key 和环境变量块。说明见 [docs/llm-a100.zh.md](docs/llm-a100.zh.md)。
 
 **全家桶**（大模型 + 向量 + 重排 + 语音，约 45–80 分钟，大部分是下载和加载）：
@@ -82,8 +114,8 @@ Google 没有公布官方费率，下面是社区报告的**大致**数字（会
 | H100 80GB | ~18 | 全套（最快，有 FP8 硬件） |
 | G4 96GB | ~10 | 全套（余量最大） |
 | A100 80GB | ~7–9 | 全套（已实测；无 FP8 硬件，走 Marlin 仅权重 FP8，速度低于 H100） |
-| A100 40GB | ~5–7 | **装不下**（Notebook 会直接停下） |
-| L4 / T4 | 更低（约 1.5–2） | 装不下这套；只能跑小模型（需要自己改） |
+| A100 40GB | ~5–7 | Qwen4 全套**装不下**（旧版 Notebook 会直接停下）；`deploy_configurable` 会改用 Qwen3-30B-A3B（FP8 或 GPTQ-Int4） |
+| L4 / T4 | 更低（约 1.5–2） | 装不下 Qwen4；`deploy_configurable` 用 Qwen3-8B（L4 FP8 / T4 AWQ）、0.6B 向量/重排、语音（见上方适配表，未真机验证） |
 
 更多见 [docs/gpu-and-cost.md](docs/gpu-and-cost.md)。**H100/G4/A100 都可能分配失败**（`CreateAssignment … Precondition check failed`，界面里常只显示「无法连接到 GPU」，运行时对话框还会提示 *“Not seeing the GPUs you'd expect? Check your recurrence date”*）：这**不一定是 CU 用完**；一次真实遭遇里 CU 余额充足，G4/H100/A100 连续多轮都分不到。可能与按计费周期（recurrence date）的高端 GPU 额度或库存有关，**这只是推测、没有官方说明**。做法：先在 Colab 里看余额和警告横幅，换时段重试，或回退到 A100 80GB；不要为了拿卡反复创建/删除运行时。
 
@@ -104,10 +136,10 @@ Google 没有公布官方费率，下面是社区报告的**大致**数字（会
 
 ### 仓库结构
 ```
-notebooks/   生成好的 Notebook（无输出）：deploy_llm_a100 / deploy_stack_a100 / deploy_stack_h100 / deploy_single_qwen4
-tools/       构建脚本：build_stack_notebook.py [--gpu a100] [--services llm]、a100_profile.py、llm_only_profile.py、build_single_model_notebook.py、rerank_selftest.py
-stack/       被内嵌进 Notebook 的服务源码：gateway.py、tts_server.py、fw_server.py、qwen3_reranker.jinja
-stack/tests/ 离线测试（不需要 GPU；都是可直接 `python xxx.py` 运行的脚本，不依赖 pytest）：网关、TTS 服务、重排模板、Notebook 静态检查、假 GPU 全流程演练
+notebooks/   生成好的 Notebook（无输出）：deploy_configurable（推荐）/ deploy_llm_a100 / deploy_stack_a100 / deploy_stack_h100 / deploy_single_qwen4（旧版）
+tools/       构建脚本：build_configurable_notebook.py、build_stack_notebook.py [--gpu a100] [--services llm]、a100_profile.py、llm_only_profile.py、build_single_model_notebook.py、rerank_selftest.py
+stack/       被内嵌进 Notebook 的源码：planner.py（模型目录 + 预设 + 规划器）、gateway.py、tts_server.py、fw_server.py、qwen3_reranker.jinja
+stack/tests/ 离线测试（不需要 GPU；都是可直接 `python xxx.py` 运行的脚本，不依赖 pytest）：规划器、网关、TTS 服务、重排模板、Notebook 静态检查、假 GPU 全流程演练
 ci/          GitHub Actions 工作流（离线测试）：复制到 `.github/workflows/ci.yml` 即可启用（见下）
 docs/        使用指南、模型与显存、GPU 与成本、Flow、安全、已知问题、评测经验
 ```
@@ -118,8 +150,10 @@ docs/        使用指南、模型与显存、GPU 与成本、Flow、安全、�
 pip install -r requirements-dev.txt          # 还需要 ffmpeg
 python tools/build_stack_notebook.py && python tools/build_stack_notebook.py --gpu a100
 python tools/build_stack_notebook.py --gpu a100 --services llm && python tools/build_single_model_notebook.py
-cd stack/tests && python test_gateway.py && python test_tts_server.py && python test_reranker_template.py
+python tools/build_configurable_notebook.py
+cd stack/tests && python test_planner.py && python test_gateway.py && python test_tts_server.py && python test_reranker_template.py
 NB_NAME=deploy_llm_a100.ipynb python check_notebook.py && python dryrun_notebook.py a100-llm
+NB_NAME=deploy_configurable.ipynb python check_notebook.py && python dryrun_configurable.py
 ```
 Notebook 的 Cell id 是确定性的（由 Notebook 名和序号生成），所以重新生成后 `git diff notebooks` 为空才说明和源码一致。
 
@@ -134,7 +168,26 @@ For: Gemini subscribers who already have Colab access and want to use idle GPU q
 
 Note: the **Flow points** that come with Gemini plans only work on the Flow website and have no official API; see [docs/flow.md](docs/flow.md).
 
-### Quick start
+### Configurable deployment (recommended)
+Open `deploy_configurable.ipynb` and edit only cell ①: pick a `PRESET` (`full-stack`, `decision-llm`, `decision-auto`, `voice`, `rag-mid`, `rag-small`, `llm-small`, `auto`) or write your own `CONFIG = {"services": [{"role": "llm", "model": "qwen3-8b"}, {"role": "embed", "model": "qwen3-embedding-0.6b"}, ...]}` (or point `CONFIG_SOURCE` at a JSON/YAML file or URL), then *Run all*.
+Cell ② detects the GPU (T4 16GB, L4 24GB, A100 40/80GB, H100 80GB, G4 96GB; no TPUs), picks quantization (Marlin FP8 on A100, AWQ + `--dtype half` on T4, ...), context and memory shares, and **stops before any download** if the config can't fit, listing the presets that do fit and the bigger GPUs that would. The rest is unchanged: one key, one gateway, one tunnel, acceptance tests, and an env block (`CHAT_MODEL`, `EMBEDDING_MODEL`, ...) in cell ⑩.
+
+Preset × GPU fit (LLM, quantization, starting context; `no` = rejected by the planner; **offline estimates, not verified on real GPUs**):
+
+| preset | T4 | L4 | A100-40GB | A100-80GB | H100 | G4 |
+|---|---|---|---|---|---|---|
+| full-stack | no | no | no | qwen4-35b-a3b fp8 128k | qwen4-35b-a3b fp8 128k | qwen4-35b-a3b fp8 128k |
+| decision-llm | no | no | no | qwen4-35b-a3b fp8 128k | qwen4-35b-a3b fp8 128k | qwen4-35b-a3b fp8 128k |
+| decision-auto | qwen3-8b awq 32k | qwen3-8b fp8 32k | qwen3-30b-a3b-instruct-2507 fp8 32k | qwen4-35b-a3b fp8 128k | qwen4-35b-a3b fp8 128k | qwen4-35b-a3b fp8 128k |
+| voice | ok (ASR: faster-whisper-large-v3) | ok | ok | ok | ok | ok |
+| rag-mid | no | no | qwen3-30b-a3b gptq-moe 32k | qwen3-30b-a3b-instruct-2507 fp8 64k | qwen3-30b-a3b-instruct-2507 fp8 64k | qwen3-30b-a3b-instruct-2507 fp8 64k |
+| rag-small | qwen3-4b awq 32k | qwen3-8b fp8 32k | qwen3-8b fp8 32k | qwen3-8b fp8 32k | qwen3-8b fp8 32k | qwen3-8b fp8 32k |
+| llm-small | qwen3-8b awq 32k | qwen3-8b fp8 32k | qwen3-8b fp8 32k | qwen3-8b fp8 32k | qwen3-8b fp8 32k | qwen3-8b fp8 32k |
+| auto | qwen3-4b awq 32k | qwen3-8b fp8 32k | qwen3-30b-a3b gptq-moe 32k | qwen4-35b-a3b fp8 128k | qwen4-35b-a3b fp8 128k | qwen4-35b-a3b fp8 128k |
+
+Fields, catalog, planner rules and what still needs real-GPU checks: [docs/config.md](docs/config.md). The older single-purpose notebooks below still work (legacy).
+
+### Quick start (legacy single-purpose notebooks)
 **LLM only** (recommended if you just need a chat/completions endpoint): open `deploy_llm_a100.ipynb`, *Runtime → Change runtime type* → **A100** 80GB + High-RAM, then *Run all* (≈30–60 min, ~60GB download). Cell ⑬ prints the Base URL, API key and an env block. Details: [docs/llm-a100.zh.md](docs/llm-a100.zh.md). Status: only exercised against a fake GPU so far, **not yet on real hardware** (the one real A100 run was the full stack at a 0.57 memory share).
 
 **Full stack**:
@@ -153,7 +206,7 @@ To run only the LLM from the full-stack notebook, set `SERVICES_SET = "llm"` in 
 vLLM nightly (LLM `Qwen/Qwen4-35B-A3B-FP8`, `Qwen3-Embedding-4B`, `Qwen3-Reranker-4B`, `Qwen3-ASR-1.7B`) + CosyVoice3 TTS in its own Python 3.10 venv + FastAPI gateway + cloudflared quick tunnel. GPU memory split on an 80GB card: full stack LLM ≈ 0.56–0.57, embedding 0.13, reranker 0.13, ASR 0.08, TTS ≈ 4.5 GiB (≈ 77 GiB total); LLM-only uses 0.90. See [docs/models.md](docs/models.md) and [docs/llm-a100.zh.md](docs/llm-a100.zh.md).
 
 ### GPU choice and cost (approximate, community-reported)
-H100 ≈ 18 CU/h, G4 ≈ 10 CU/h, A100 ≈ 7–9 CU/h, L4/T4 ≈ 1.5–2 CU/h. A100-40GB is too small (the notebook stops with an explanation). Big-GPU allocation (H100/G4/A100) can fail with `CreateAssignment … Precondition check failed`, and the runtime dialog may say *“Not seeing the GPUs you'd expect? Check your recurrence date”*. That is **not necessarily out of compute units**: in one real attempt the balance was fine and G4/H100/A100 were all refused for many rounds. A per-billing-cycle quota or stock limit is a guess, not documented by Google. Check your balance/banners, retry at another time, or fall back to A100-80GB; don't churn create/delete cycles. Details: [docs/gpu-and-cost.md](docs/gpu-and-cost.md).
+H100 ≈ 18 CU/h, G4 ≈ 10 CU/h, A100 ≈ 7–9 CU/h, L4/T4 ≈ 1.5–2 CU/h. A100-40GB is too small for the Qwen4 stack (the legacy notebooks stop with an explanation; `deploy_configurable` plans a smaller model there). Big-GPU allocation (H100/G4/A100) can fail with `CreateAssignment … Precondition check failed`, and the runtime dialog may say *“Not seeing the GPUs you'd expect? Check your recurrence date”*. That is **not necessarily out of compute units**: in one real attempt the balance was fine and G4/H100/A100 were all refused for many rounds. A per-billing-cycle quota or stock limit is a guess, not documented by Google. Check your balance/banners, retry at another time, or fall back to A100-80GB; don't churn create/delete cycles. Details: [docs/gpu-and-cost.md](docs/gpu-and-cost.md).
 
 ### Security
 The quick-tunnel URL is public; the key is the only protection. Never commit keys; notebook copies saved *with outputs* contain your key; stop the runtime when done; to rotate the key delete `/content/stack/API_KEY.txt` and re-run cell ⑥ (the gateway re-reads the file) or start a fresh runtime. See [docs/security.md](docs/security.md).

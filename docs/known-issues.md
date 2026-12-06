@@ -23,7 +23,8 @@
 `CreateAssignment` HTTP 400 `Precondition check failed`（`AssignFailure`），常见且不一定是 CU 用完：一次真实遭遇里 CU 余额充足，三种大卡都被拒绝，对话框提示 “Check your recurrence date”。可能是按计费周期重置的额度或库存问题（推测，未证实）。重试、换时段，或回退到 A100 80GB。见 [gpu-and-cost.md](gpu-and-cost.md)。
 
 ## A100 相关
-- A100 40GB 装不下，Notebook 会在 ② 停止；断开并重新分配，直到显存 ≈80GB。
+- A100 40GB 装不下 Qwen4 全套，旧版 Notebook 会在 ② 停止；断开重新分配，或用 `deploy_configurable` 的 `decision-auto` / `rag-mid`（会换成 Qwen3-30B-A3B）。
+- `deploy_configurable` 的显存/上下文规划是估算（按一次 A100-80GB 真机运行校准），小模型、T4/L4/A100-40GB/H100/G4 上都还没真机验证；运行时仍会逐档降上下文、换 KV 精度、跳过可选服务。
 - 131072 上下文在 A100 80GB 上启动失败，自动降到 65536（FP8 KV）。如果需要更长上下文，需要减小其他服务的显存比例或关掉其中几个。
 - A100 没有 FP8 硬件，走 Marlin 仅权重 FP8，吞吐低于 H100。H100 版 Notebook 只在假 GPU 上演练过，没在真 H100/G4 上跑过。
 

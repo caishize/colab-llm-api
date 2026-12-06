@@ -7,8 +7,8 @@
 | H100 80GB | ~18 | ✅ `deploy_stack_h100`（未在真卡测过） | 最快；有 FP8 硬件、NVFP4 KV |
 | G4 96GB (RTX PRO 6000) | ~10 | ✅ 同上（余量最大） | 新机型，库存因账号/时段而异 |
 | A100 80GB | ~7–9 | ✅ `deploy_stack_a100`（已实测） | 无 FP8 硬件，走 Marlin 仅权重 FP8；KV 用 FP8 |
-| A100 40GB | ~5–7 | ❌ | Qwen4 FP8 权重就要 ~37GiB，Notebook 检测到会直接停下 |
-| L4 24GB / T4 16GB | ~1.5–2 | ❌ | 要自己换更小的模型 |
+| A100 40GB | ~5–7 | ❌（Qwen4） | Qwen4 FP8 权重就要 ~37GiB，旧版 Notebook 检测到会直接停下；`deploy_configurable` 改用 Qwen3-30B-A3B（见 [config.zh.md](config.zh.md)） |
+| L4 24GB / T4 16GB | ~1.5–2 | ❌（Qwen4） | `deploy_configurable` 自动用 Qwen3-8B（L4 FP8 / T4 AWQ）等小模型（未真机验证） |
 
 ## 估算
 - 全套部署（安装 + 下载 + 加载）约 45–80 分钟，这段时间同样计费。A100 上整个会话（含 1 小时使用）约 15–20 CU，H100 约 30–40 CU。
@@ -21,6 +21,6 @@ H100 / G4 / A100 都可能报 `CreateAssignment` HTTP 400 `Precondition check fa
 
 1. 换时段重试，或「断开并删除运行时」后重新选。
 2. 回退到 **A100 80GB**（`deploy_stack_a100`）。
-3. 分到 A100 时先看 ② 的输出：显存要 ≈80GB；40GB 就断开重连。
+3. 分到 A100 时先看 ② 的输出：显存要 ≈80GB；40GB 就断开重连（或改用 `deploy_configurable` 的 `decision-auto` / `rag-mid`）。
 4. 实在没有就等，不要为了拿卡选更大的方案；也不要高频地反复创建/删除运行时（可能触发更严格的限制）。
-5. L4（24GB）/ T4（16GB）装不下 Qwen4-35B-A3B-FP8（权重约 37GiB），只能换更小的模型，需要自己改构建脚本里的 `LLM_ID`。
+5. L4（24GB）/ T4（16GB）装不下 Qwen4-35B-A3B-FP8（权重约 37GiB），请用 `deploy_configurable.ipynb`（`decision-auto` / `rag-small` / `voice` 等预设会自动选小模型）。

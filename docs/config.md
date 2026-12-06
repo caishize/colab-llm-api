@@ -1,0 +1,150 @@
+# Configurable deployment (`deploy_configurable.ipynb`)
+
+[![Open in Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/caishize/colab-llm-api/blob/main/notebooks/deploy_configurable.ipynb) · [中文](config.zh.md)
+
+You say **which models** to deploy (a preset or your own list); the notebook detects the GPU Colab gave you, plans
+quantization, context length and GPU memory shares for that card, and **stops before downloading anything** if the
+config cannot fit, with a message that says what fits instead. Everything else (one `clk-` key, auth on every route
+except `/health`, aliases, Cloudflare quick tunnel, acceptance tests, keepalive, cleanup) is the same as the other notebooks.
+
+> Status: the planner and the whole notebook are tested **offline only** (unit tests + fake-GPU dry runs, see below).
+> Memory numbers are estimates calibrated against one real A100-80GB run; nothing here has run on a real T4, L4,
+> A100-40GB, H100 or G4 yet. The runtime fallbacks (context ladder, KV-dtype ladder, FP8 retry for pooling
+> models, skip optional services) stay in place for when an estimate is wrong.
+
+## 1. Choose what to deploy (cell ①)
+
+```python
+PRESET = "decision-auto"     # see the preset table
+CONFIG = None                # or a dict; overrides PRESET
+CONFIG_SOURCE = ""           # or a path / URL to a JSON or YAML file with the same shape (highest priority)
+EXTRA_VLLM_ARGS = {}         # extra `vllm serve` args per service key, e.g. {"llm": ["--max-num-seqs", "8"]}
+ALLOW_H100 = True            # False = stop if Colab hands you an H100 (~18 CU/h)
+```
+
+Example `CONFIG` (also valid as JSON / YAML in `CONFIG_SOURCE`):
+
+```python
+CONFIG = {"services": [
+    {"role": "llm",    "model": "qwen3-8b", "name": "decision", "context": 32768},
+    {"role": "embed",  "model": "qwen3-embedding-0.6b"},
+    {"role": "rerank", "model": "qwen3-reranker-0.6b"},
+    {"role": "asr",    "model": "qwen3-asr-1.7b"},            # becomes faster-whisper on T4
+    {"role": "tts",    "model": "cosyvoice3-0.5b", "optional": True},
+]}
+```
+
+### Service fields
+
+| field | meaning |
+|---|---|
+| `role` | `llm` (aliases `chat`, `decision`), `embed` (`embedding`), `rerank` (`reranker`), `asr` (`stt`, `transcribe`), `tts` (`speech`) |
+| `model` | catalog key (below), the HF repo id of a catalog variant, or any HF repo id (custom model) |
+| `name` | model name clients send (default: catalog key / repo name). Must be unique across services |
+| `aliases` | extra names for this service. OpenAI names (`text-embedding-3-small`, `whisper-1`, `tts-1`, ...) are added automatically |
+| `quant` | `auto` (default: first variant this GPU supports) or `fp8` / `bf16` / `awq` / `gptq-moe` / ... |
+| `context` | max context to try for an LLM (default: model maximum); the planner picks the largest step that fits |
+| `min_context` | reject (or try the next preset alternative) if less than this fits (default 4096) |
+| `memory` | LLM GPU budget: share of the card (`0.5`) or GiB (`30`). Default: everything the other services leave, capped at 0.92 |
+| `kv_cache` | force one KV dtype (`fp8`, `auto`, ...) instead of the ladder |
+| `optional` | optional services are dropped (not fatal) if they don't fit or fail. Default: true for `asr` / `tts` |
+| `vllm_args` | extra `vllm serve` args for this service |
+| `max_len` | max tokens for embed / rerank / ASR requests (default 8192) |
+| `fast_alias` | `false` = don't add `<name>-fast` (thinking off) for Qwen3/Qwen4 LLMs |
+| `size_gb`, `kv_bytes_per_token` | custom models only: weights size on disk, and bf16 KV bytes per token (`2*layers*kv_heads*head_dim*2`) |
+
+Custom models without `size_gb`: cell ② reads the file sizes and `config.json` from the Hugging Face API (with
+`HF_TOKEN` if you set one in Colab secrets) and estimates weights, activations and KV bytes per token. Qwen4-family
+repos must use the catalog key `qwen4-35b-a3b` (they need special arguments).
+
+## 2. Presets
+
+| preset | what |
+|---|---|
+| `full-stack` | Qwen4 decision LLM + embeddings + reranker + ASR + TTS (the original stack; 80GB+ GPUs) |
+| `decision-llm` | Qwen4-35B-A3B only, whole GPU (what deploy_llm_a100 does; 80GB+ GPUs) |
+| `decision-auto` | best decision LLM that fits the GPU you got: Qwen4 on 80GB+, Qwen3-30B-A3B on A100-40GB, Qwen3-8B on L4/T4 |
+| `voice` | speech only: Qwen3-ASR (faster-whisper on T4) + CosyVoice3 TTS; any Colab GPU |
+| `rag-mid` | Qwen3-30B-A3B (FP8 instruct, or GPTQ-Int4 on A100-40GB) + small embeddings/reranker |
+| `rag-small` | Qwen3-8B (FP8 on L4, AWQ) + small embeddings/reranker; Qwen3-4B-AWQ when 8B leaves < 16k context |
+| `llm-small` | Qwen3-8B only (L4 / T4) |
+| `auto` | the largest stack that fits: full-stack, else rag-mid, else rag-small |
+
+Presets with alternatives (`decision-auto`, `rag-mid`, `rag-small`, `auto`) take the **first alternative that fits**.
+
+## 3. Preset × GPU fit (generated by `python stack/planner.py`)
+
+Cells show the LLM, quantization and planned starting context; `no` = the planner stops before downloading.
+
+| preset | T4 | L4 | A100-40GB | A100-80GB | H100 | G4 |
+|---|---|---|---|---|---|---|
+| full-stack | no | no | no | qwen4-35b-a3b fp8 128k | qwen4-35b-a3b fp8 128k | qwen4-35b-a3b fp8 128k |
+| decision-llm | no | no | no | qwen4-35b-a3b fp8 128k | qwen4-35b-a3b fp8 128k | qwen4-35b-a3b fp8 128k |
+| decision-auto | qwen3-8b awq 32k | qwen3-8b fp8 32k | qwen3-30b-a3b-instruct-2507 fp8 32k | qwen4-35b-a3b fp8 128k | qwen4-35b-a3b fp8 128k | qwen4-35b-a3b fp8 128k |
+| voice | ok (ASR: faster-whisper-large-v3) | ok | ok | ok | ok | ok |
+| rag-mid | no | no | qwen3-30b-a3b gptq-moe 32k | qwen3-30b-a3b-instruct-2507 fp8 64k | qwen3-30b-a3b-instruct-2507 fp8 64k | qwen3-30b-a3b-instruct-2507 fp8 64k |
+| rag-small | qwen3-4b awq 32k | qwen3-8b fp8 32k | qwen3-8b fp8 32k | qwen3-8b fp8 32k | qwen3-8b fp8 32k | qwen3-8b fp8 32k |
+| llm-small | qwen3-8b awq 32k | qwen3-8b fp8 32k | qwen3-8b fp8 32k | qwen3-8b fp8 32k | qwen3-8b fp8 32k | qwen3-8b fp8 32k |
+| auto | qwen3-4b awq 32k | qwen3-8b fp8 32k | qwen3-30b-a3b gptq-moe 32k | qwen4-35b-a3b fp8 128k | qwen4-35b-a3b fp8 128k | qwen4-35b-a3b fp8 128k |
+
+GPUs: T4 16GB sm_75 · L4 24GB sm_89 · A100 40/80GB sm_80 · H100 80GB sm_90 · G4 (RTX PRO 6000 Blackwell) 96GB sm_120. TPUs are not supported.
+Example: A100-80GB `full-stack` → LLM share 0.58 at 131072 context (KV fp8→auto), embedding 0.13, reranker 0.13,
+ASR 0.08, TTS ~4.5 GiB; the one real run started at 131072 and the context ladder settled on 65536.
+
+## 4. Model catalog (`stack/planner.py: CATALOG`)
+
+Sizes read from the Hugging Face API on 2026-12-07.
+
+| key | role | engine | variants (HF repo, download) | min sm | license |
+|---|---|---|---|---|---|
+| `qwen4-35b-a3b` | llm | vllm | fp8: `Qwen/Qwen4-35B-A3B-FP8` (60.2 GB)<br>bf16: `Qwen/Qwen4-35B-A3B` (113.7 GB) | 8.0 | apache-2.0 |
+| `qwen3-30b-a3b-instruct-2507` | llm | vllm | fp8: `Qwen/Qwen3-30B-A3B-Instruct-2507-FP8` (31.2 GB) | - | apache-2.0 |
+| `qwen3-30b-a3b` | llm | vllm | gptq-moe: `Qwen/Qwen3-30B-A3B-GPTQ-Int4` (16.95 GB) | - | apache-2.0 |
+| `qwen3-14b` | llm | vllm | awq: `Qwen/Qwen3-14B-AWQ` (9.99 GB) | - | apache-2.0 |
+| `qwen3-8b` | llm | vllm | fp8: `Qwen/Qwen3-8B-FP8` (9.45 GB)<br>awq: `Qwen/Qwen3-8B-AWQ` (6.11 GB) | - | apache-2.0 |
+| `qwen3-4b-instruct-2507` | llm | vllm | fp8: `Qwen/Qwen3-4B-Instruct-2507-FP8` (5.21 GB) | - | apache-2.0 |
+| `qwen3-4b` | llm | vllm | awq: `Qwen/Qwen3-4B-AWQ` (2.68 GB) | - | apache-2.0 |
+| `qwen3-embedding-0.6b` | embed | vllm | bf16: `Qwen/Qwen3-Embedding-0.6B` (1.21 GB) | - | apache-2.0 |
+| `qwen3-embedding-4b` | embed | vllm | bf16: `Qwen/Qwen3-Embedding-4B` (8.06 GB) | - | apache-2.0 |
+| `qwen3-embedding-8b` | embed | vllm | bf16: `Qwen/Qwen3-Embedding-8B` (15.15 GB) | - | apache-2.0 |
+| `qwen3-reranker-0.6b` | rerank | vllm | bf16: `Qwen/Qwen3-Reranker-0.6B` (1.21 GB) | - | apache-2.0 |
+| `qwen3-reranker-4b` | rerank | vllm | bf16: `Qwen/Qwen3-Reranker-4B` (8.06 GB) | - | apache-2.0 |
+| `qwen3-asr-1.7b` | asr | vllm | bf16: `Qwen/Qwen3-ASR-1.7B` (4.7 GB) | 8.0 | apache-2.0 |
+| `qwen3-asr-0.6b` | asr | vllm | bf16: `Qwen/Qwen3-ASR-0.6B` (1.88 GB) | 8.0 | apache-2.0 |
+| `faster-whisper-large-v3` | asr | faster-whisper | fp16: `Systran/faster-whisper-large-v3` (3.09 GB) | - | mit |
+| `faster-whisper-small` | asr | faster-whisper | fp16: `Systran/faster-whisper-small` (0.49 GB) | - | mit |
+| `cosyvoice3-0.5b` | tts | cosyvoice | fp16: `FunAudioLLM/Fun-CosyVoice3-0.5B-2512` (6.4 GB) | 7.0 | apache-2.0 |
+
+## 5. Planner rules
+
+- **Weight format by compute capability**: fp16 ≥ 7.0; bf16 ≥ 8.0 (small bf16 embed/rerank models run with `--dtype half` on T4); fp8 ≥ 8.0, native FP8 on sm_89+, Marlin weight-only on A100 (extra memory added); AWQ / GPTQ ≥ 7.5 (slow kernels on T4); GPTQ-MoE ≥ 8.0; NVFP4 ≥ 10.0. Qwen3-ASR needs sm_80; on T4 it is replaced by faster-whisper.
+- **KV cache**: Qwen4 tries NVFP4 → FP8 → BF16 on sm_89+ and FP8 → BF16 on A100; other models use `auto`.
+- **Memory**: embed / rerank / ASR on vLLM need ≈ weights × 1.25 + 0.8 GiB (share rounded up); faster-whisper and CosyVoice get a fixed budget; 1 GiB + 0.15 GiB per process is reserved; LLMs share what is left (or their explicit `memory`), capped at 0.92 of the card.
+- **Context**: the largest of 262144 / 131072 / 65536 / 32768 / 16384 / 8192 / 4096 (≤ model max, ≥ `min_context`) where weights + activations + KV fit. At runtime the notebook steps down if vLLM still runs out.
+- **Fail fast**: if a required service can't fit, cell ② raises with the reason, the presets that do fit this GPU, and the bigger Colab GPUs this config fits on. Optional services are dropped first. Host RAM and local disk are checked too.
+
+## 6. What you get
+
+Cell ⑩ prints the Base URL, the key and an env block (`OPENAI_BASE_URL`, `OPENAI_API_KEY`, `CHAT_MODEL`,
+`EMBEDDING_MODEL`, `RERANK_MODEL`, `ASR_MODEL`, `TTS_MODEL`, only for deployed roles). A copy without the key is
+written to `/content/stack/env_block.txt`. Routes: `/v1/chat/completions`, `/v1/completions`, `/v1/embeddings`,
+`/v1/rerank` (`/rerank`, `/v2/rerank`, `/v1/score`), `/v1/audio/transcriptions`, `/v1/audio/speech`, `/v1/models`.
+
+## 7. Tests (offline, no GPU)
+
+```bash
+cd stack/tests
+python test_planner.py                       # every preset on every GPU, rejection messages, quant/dtype/KV, custom models
+NB_NAME=deploy_configurable.ipynb python check_notebook.py
+python dryrun_configurable.py                # 10 fake-GPU scenarios: a100-full, h100-decision, g4-auto, a100-40-decision-auto,
+                                             # l4-rag-small, t4-auto, t4-voice, h100-custom, a100-40-full-reject, t4-qwen4-reject
+```
+
+## 8. Needs real-GPU verification
+
+- memory estimates for the small models (Qwen3-8B/4B, 0.6B pooling models) and the custom-model formula;
+- T4: vLLM on Turing with AWQ and `--dtype half`; faster-whisper + CosyVoice on a T4;
+- A100-40GB: Qwen3-30B-A3B GPTQ-Int4 (MoE) and the 30B FP8 Marlin path;
+- L4: Qwen3-8B FP8 at 32k;
+- G4 (sm_120) and H100: the NVFP4 KV path with the current vLLM nightly;
+- Qwen3-ASR and CosyVoice3 in general; the LLM-only 0.90 / 131072 case.
