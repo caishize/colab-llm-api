@@ -21,6 +21,7 @@ jobs:
           python tools/build_stack_notebook.py --gpu a100 --services llm
           python tools/build_single_model_notebook.py
           python tools/build_configurable_notebook.py
+          python tools/build_video_notebook.py
           git diff --exit-code notebooks
       - name: Notebooks contain no outputs / execution counts
         run: |
@@ -43,6 +44,9 @@ jobs:
           python test_gateway.py
           python test_tts_server.py
           python test_reranker_template.py
+      - name: Video pipeline unit tests (shot lists, sharding, resume, ffmpeg stitch, key proxy)
+        working-directory: stack/tests
+        run: python test_video_pipeline.py
       - name: Static notebook checks
         working-directory: stack/tests
         run: |
@@ -51,6 +55,7 @@ jobs:
           NB_NAME=deploy_llm_a100.ipynb python check_notebook.py
           NB_NAME=deploy_single_qwen4.ipynb python check_notebook.py
           NB_NAME=deploy_configurable.ipynb python check_notebook.py
+          NB_NAME=deploy_comfyui_video.ipynb python check_notebook.py
       - name: Fake-GPU dry runs (whole notebook, no GPU)
         working-directory: stack/tests
         run: |
@@ -62,3 +67,12 @@ jobs:
       - name: Fake-GPU dry runs of the configurable notebook (GPU x preset / config scenarios)
         working-directory: stack/tests
         run: python dryrun_configurable.py
+      - name: Fake-GPU / fake-ComfyUI dry runs of the video notebook (shards, CPU stitch, T4, A100)
+        working-directory: stack/tests
+        run: python dryrun_video.py
+      # Optional: validate the ComfyUI graphs against a real ComfyUI on CPU (needs COMFYUI_DIR + COMFY_PY);
+      # skipped in CI because it needs a ComfyUI checkout with torch.
+      - name: ComfyUI graph validation (optional)
+        if: ${{ env.COMFYUI_DIR != '' }}
+        working-directory: stack/tests
+        run: python validate_comfy_graphs.py
