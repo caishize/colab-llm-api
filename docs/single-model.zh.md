@@ -45,13 +45,13 @@ Qwen4 默认开启思考（`reasoning_effort` 可选 `xhigh/high/low`，`enable_
 ## 四、如何停止并断开 Colab（防止空闲继续扣 Compute Units）
 1. 中断保活 Cell（■ 按钮）。
 2. 滚动到最底部的 **「⑪ 停止与清理」** Cell，把 `STOP_NOW = False` 改成 `STOP_NOW = True`，单独运行它：
-   杀掉 vLLM + cloudflared → 释放 GPU → `runtime.unassign()` 自动断开并删除运行时。
+   杀掉 vLLM + 网关 + cloudflared → 释放 GPU → `runtime.unassign()` 自动断开并删除运行时。
 3. 兜底：菜单 *代码执行程序 → 断开连接并删除运行时*，或在 <https://colab.research.google.com> 的 *管理会话* 里终止。
 > 直接关浏览器标签页**不会**立刻释放运行时，仍会持续计费，务必做第 2 或第 3 步。
 
 ## 五、安全说明
-- vLLM 只监听 `127.0.0.1:8000` 并带 `--api-key`；隧道对外暴露的 `/v1/*` 全部需要 `Authorization: Bearer <API_KEY>`，验收 Cell 会实测「无 Key / 错 Key → 401」，不通过则报错。
-- `/health` 不受 `--api-key` 保护（只返回 200，无数据）。
+- vLLM 只监听 `127.0.0.1:8001`；经隧道公开的是 `stack/gateway.py` 网关（⑥b，监听 8000），除 `/health`（只返回状态）外**所有**路由不带 Key 都是 401；验收 Cell 会实测 `/v1/*`、`/invocations`、`/tokenize`、`/metrics` 等的「无 Key / 错 Key → 401」，不通过则报错。
+- 为什么不直接用 vLLM 的 `--api-key`：它只保护 `/v1`、`/v2`、`/inference`、`/cohere` 前缀，`/invocations`（等同 `/v1` 的推理）、`/tokenize`、`/metrics` 等路由在设了 Key 之后仍然**无需认证**（见 vLLM 安全文档 “API Key Authentication Limitations”）。本 Notebook 的早期版本直接把 vLLM 经隧道公开，存在这个问题，已改为网关方案。
 - trycloudflare 域名每次启动都会变；不要公开分享 API Key。
 
 ## 六、已知限制与注意事项（务必阅读）

@@ -6,6 +6,9 @@
 
 > 旧的 `deploy_single_qwen4.ipynb` 是更早的 G4 / BF16 方案，硬编码了 NVFP4 KV，**在 A100 上不能直接跑**。请用本 Notebook。
 
+> ⚠️ **验证状态**：本 Notebook 只在「假 GPU 全流程演练」（`stack/tests/dryrun_notebook.py a100-llm`）里跑通过，**还没有在真卡上跑过**。真卡实测过的是全家桶（显存比例 0.57，131072 失败后落到 65536）；LLM-only 的 0.90 显存比例能否稳定起 131072 上下文、Marlin FP8 + FP8 KV 的吞吐，都还没验证。第一次真机运行后请把结果补进 [known-issues.md](known-issues.md)。
+> 另外：客户端超时请设在 100 秒以内（Cloudflare 临时隧道限制），长输出用 `stream=true`。
+
 ## 用法（不用改配置）
 
 1. 点 README 里的 **Open in Colab**，或打开  

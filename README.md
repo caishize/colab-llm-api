@@ -7,10 +7,10 @@
 
 | 打开 Notebook（在 Colab 里运行） | GPU |
 |---|---|
-| [![Open in Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/caishize/colab-llm-api/blob/main/notebooks/deploy_llm_a100.ipynb) `deploy_llm_a100.ipynb` | **只部署决策大模型**（A100 **80GB**，整卡给 Qwen4，优先 131072 上下文）。用法见 [docs/llm-a100.zh.md](docs/llm-a100.zh.md) |
-| [![Open in Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/caishize/colab-llm-api/blob/main/notebooks/deploy_stack_a100.ipynb) `deploy_stack_a100.ipynb` | 全家桶（A100 **80GB**，已实测）。只要大模型时可在 ① 把 `SERVICES_SET` 改成 `"llm"` |
+| [![Open in Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/caishize/colab-llm-api/blob/main/notebooks/deploy_llm_a100.ipynb) `deploy_llm_a100.ipynb` | **只部署决策大模型**（A100 **80GB**，整卡给 Qwen4，优先 131072 上下文）。用法见 [docs/llm-a100.zh.md](docs/llm-a100.zh.md)。⚠️ 只在假 GPU 上演练过，**还没在真卡上跑过**（全家桶那次真机实测用的是 0.57 显存比例；LLM-only 的 0.90 / 131072 没验证）|
+| [![Open in Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/caishize/colab-llm-api/blob/main/notebooks/deploy_stack_a100.ipynb) `deploy_stack_a100.ipynb` | 全家桶（A100 **80GB**；大模型/向量/重排/语音识别在真卡上跑通过一次，**配音未验证**）。只要大模型时可在 ① 把 `SERVICES_SET` 改成 `"llm"` |
 | [![Open in Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/caishize/colab-llm-api/blob/main/notebooks/deploy_stack_h100.ipynb) `deploy_stack_h100.ipynb` | 全家桶（H100 80GB / G4 96GB；只在假 GPU 上跑通，没在真 H100 上测过） |
-| [![Open in Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/caishize/colab-llm-api/blob/main/notebooks/deploy_single_qwen4.ipynb) `deploy_single_qwen4.ipynb` | 旧的 G4 96GB / BF16 单模型方案，**A100 上不能直接跑**；请改用 `deploy_llm_a100` |
+| [![Open in Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/caishize/colab-llm-api/blob/main/notebooks/deploy_single_qwen4.ipynb) `deploy_single_qwen4.ipynb` | 旧的 G4 96GB / BF16 单模型方案（未在真卡上测过），**A100 上不能直接跑**；请改用 `deploy_llm_a100` |
 
 > ⚠️ 个人/开发用途。Colab 不是用来永久托管服务的：会话有时长上限、可能被回收，请遵守 [Google Colab 服务条款](https://research.google.com/colaboratory/tos_v3.html)。本项目与 Google、Alibaba/Qwen 无关。
 
@@ -49,6 +49,8 @@ Gemini 的部分订阅（例如 Ultra）附带 Colab Pro / Pro+ 和每月的计�
    ```
 6. **用完一定要停**：把最底部「停止与清理」Cell 的 `STOP_NOW` 改成 `True` 单独运行（会 `runtime.unassign()`）。直接关浏览器标签页不会停止计费。
 
+> **超时**：Cloudflare 临时隧道对单个非流式请求约 100 秒就会断开（524）。客户端超时请设在 100 秒以内，长生成用 `stream=true`；向量批量请求加 `dimensions`。地址每次重启都会变，也没有 SLA。
+
 ### 服务清单（一个网关、一把 Key）
 | 角色 | 对外 model 名 | 权重（Hugging Face） | 路由 |
 |---|---|---|---|
@@ -83,7 +85,7 @@ Google 没有公布官方费率，下面是社区报告的**大致**数字（会
 | A100 40GB | ~5–7 | **装不下**（Notebook 会直接停下） |
 | L4 / T4 | 更低（约 1.5–2） | 装不下这套；只能跑小模型（需要自己改） |
 
-更多见 [docs/gpu-and-cost.md](docs/gpu-and-cost.md)。**H100/G4 经常分配失败**（`CreateAssignment … Precondition check failed`）：重试几次，或回退到 A100 80GB。
+更多见 [docs/gpu-and-cost.md](docs/gpu-and-cost.md)。**H100/G4/A100 都可能分配失败**（`CreateAssignment … Precondition check failed`，界面里常只显示「无法连接到 GPU」，运行时对话框还会提示 *“Not seeing the GPUs you'd expect? Check your recurrence date”*）：这**不一定是 CU 用完**；一次真实遭遇里 CU 余额充足，G4/H100/A100 连续多轮都分不到。可能与按计费周期（recurrence date）的高端 GPU 额度或库存有关，**这只是推测、没有官方说明**。做法：先在 Colab 里看余额和警告横幅，换时段重试，或回退到 A100 80GB；不要为了拿卡反复创建/删除运行时。
 
 ### 一次真实运行（A100-SXM4-80GB，仅作参考，单次测量）
 - 分到 80GB 版 A100 前连了 4 次；大模型最终以 **65536 上下文 + FP8 KV 缓存**启动（131072 启动失败，Notebook 自动降级）。
@@ -98,18 +100,18 @@ Google 没有公布官方费率，下面是社区报告的**大致**数字（会
 - 更多见 [docs/security.md](docs/security.md)。
 
 ### 已知问题
-见 [docs/known-issues.md](docs/known-issues.md)。要点：重排分数在近似重复的候选之间会挤在一起；向量批量请求在隧道上慢（用 `dimensions`）；H100/G4 分配常失败；A100 路径只来自源码阅读 + 一次真机运行；Cloudflare 临时隧道对非流式请求约 100 秒超时。
+见 [docs/known-issues.md](docs/known-issues.md)。要点：重排分数在近似重复的候选之间会挤在一起；向量批量请求在隧道上慢（用 `dimensions`）；大 GPU 分配常失败；A100 路径只来自源码阅读 + 一次真机运行；Cloudflare 临时隧道对非流式请求约 100 秒超时（客户端超时设 ≤100 秒，长输出用 `stream=true`）；向量客户端超时太短（如 3 秒）时，应用可能悄悄退回本地哈希向量；vLLM 的 JSON-schema 约束解码（XGrammar）在这套配置上返回 400，用 `response_format={"type":"json_object"}`。
 
 ### 仓库结构
 ```
 notebooks/   生成好的 Notebook（无输出）：deploy_llm_a100 / deploy_stack_a100 / deploy_stack_h100 / deploy_single_qwen4
 tools/       构建脚本：build_stack_notebook.py [--gpu a100] [--services llm]、a100_profile.py、llm_only_profile.py、build_single_model_notebook.py、rerank_selftest.py
 stack/       被内嵌进 Notebook 的服务源码：gateway.py、tts_server.py、fw_server.py、qwen3_reranker.jinja
-stack/tests/ 离线测试（不需要 GPU）：网关、TTS 服务、重排模板、Notebook 静态检查、假 GPU 全流程演练
+stack/tests/ 离线测试（不需要 GPU；都是可直接 `python xxx.py` 运行的脚本，不依赖 pytest）：网关、TTS 服务、重排模板、Notebook 静态检查、假 GPU 全流程演练
 ci/          GitHub Actions 工作流（离线测试）：复制到 `.github/workflows/ci.yml` 即可启用（见下）
 docs/        使用指南、模型与显存、GPU 与成本、Flow、安全、已知问题、评测经验
 ```
-**启用 CI**：把 `ci/offline-tests.workflow.yml` 复制为 `.github/workflows/ci.yml` 提交即可（它会重新生成 Notebook 并要求无差异、检查无输出、跑全部离线测试和假 GPU 演练）。
+**启用 CI**：把 `ci/offline-tests.workflow.yml` 复制为 `.github/workflows/ci.yml` 提交即可（它会重新生成 Notebook 并要求无差异、检查无输出、跑全部离线测试和假 GPU 演练、再扫一遍有没有提交 Key）。推送 workflow 文件需要带 `workflow` 权限的 token，所以工作流默认放在 `ci/`。
 
 改动请改 `tools/` 和 `stack/` 里的源文件再重新生成：
 ```bash
@@ -119,6 +121,7 @@ python tools/build_stack_notebook.py --gpu a100 --services llm && python tools/b
 cd stack/tests && python test_gateway.py && python test_tts_server.py && python test_reranker_template.py
 NB_NAME=deploy_llm_a100.ipynb python check_notebook.py && python dryrun_notebook.py a100-llm
 ```
+Notebook 的 Cell id 是确定性的（由 Notebook 名和序号生成），所以重新生成后 `git diff notebooks` 为空才说明和源码一致。
 
 ---
 
@@ -132,29 +135,31 @@ For: Gemini subscribers who already have Colab access and want to use idle GPU q
 Note: the **Flow points** that come with Gemini plans only work on the Flow website and have no official API; see [docs/flow.md](docs/flow.md).
 
 ### Quick start
-**LLM only** (recommended if you just need a chat/completions endpoint): open `deploy_llm_a100.ipynb`, *Runtime → Change runtime type* → **A100** 80GB + High-RAM, then *Run all* (≈30–60 min, ~60GB download). Cell ⑬ prints the Base URL, API key and an env block. Details: [docs/llm-a100.zh.md](docs/llm-a100.zh.md).
+**LLM only** (recommended if you just need a chat/completions endpoint): open `deploy_llm_a100.ipynb`, *Runtime → Change runtime type* → **A100** 80GB + High-RAM, then *Run all* (≈30–60 min, ~60GB download). Cell ⑬ prints the Base URL, API key and an env block. Details: [docs/llm-a100.zh.md](docs/llm-a100.zh.md). Status: only exercised against a fake GPU so far, **not yet on real hardware** (the one real A100 run was the full stack at a 0.57 memory share).
 
 **Full stack**:
 1. Click **Open in Colab** above (`deploy_stack_a100.ipynb`).
 2. *Runtime → Change runtime type*: **A100** (the 80GB variant), High-RAM on.
 3. *Runtime → Run all* (≈45–80 min, mostly downloads and model loading). Optional services that fail are skipped.
 4. Read the output of cell ⑬: **Base URL** and **API Key** (`clk-…`, generated at runtime, shown only in *your* notebook output and in `/content/stack/API_KEY.txt` on the Colab VM).
-5. Use any OpenAI SDK / curl with that base URL and key (examples above).
+5. Use any OpenAI SDK / curl with that base URL and key (examples above). Model names: `qwen4-35b-a3b` (thinking), `qwen4-35b-a3b-fast` (no thinking), `qwen3-embedding-4b`, `qwen3-reranker-4b`, `qwen3-asr-1.7b`, `cosyvoice3-0.5b`; the gateway also accepts `whisper-1`, `tts-1`, `text-embedding-3-small`.
 6. **Stop when done**: set `STOP_NOW = True` in the last cell and run it (calls `runtime.unassign()`). Closing the tab does not stop billing.
 
 To run only the LLM from the full-stack notebook, set `SERVICES_SET = "llm"` in cell ① (the memory share is raised to 0.90 and 131072 context is tried first).
+
+**Timeouts:** Cloudflare quick tunnels cut a non-streaming request after ~100 s (HTTP 524). Keep client timeouts under 100 s and use `stream=true` for long generations; pass `dimensions=` on large embedding batches. A client-side embedding timeout that is too short (e.g. 3 s) can make an app silently fall back to local hash vectors.
 
 ### Architecture, models, memory split
 vLLM nightly (LLM `Qwen/Qwen4-35B-A3B-FP8`, `Qwen3-Embedding-4B`, `Qwen3-Reranker-4B`, `Qwen3-ASR-1.7B`) + CosyVoice3 TTS in its own Python 3.10 venv + FastAPI gateway + cloudflared quick tunnel. GPU memory split on an 80GB card: full stack LLM ≈ 0.56–0.57, embedding 0.13, reranker 0.13, ASR 0.08, TTS ≈ 4.5 GiB (≈ 77 GiB total); LLM-only uses 0.90. See [docs/models.md](docs/models.md) and [docs/llm-a100.zh.md](docs/llm-a100.zh.md).
 
 ### GPU choice and cost (approximate, community-reported)
-H100 ≈ 18 CU/h, G4 ≈ 10 CU/h, A100 ≈ 7–9 CU/h, L4/T4 ≈ 1.5–2 CU/h. A100-40GB is too small (the notebook stops with an explanation). H100/G4 allocation often fails with `Precondition check failed`; retry or fall back to A100-80GB. Details: [docs/gpu-and-cost.md](docs/gpu-and-cost.md).
+H100 ≈ 18 CU/h, G4 ≈ 10 CU/h, A100 ≈ 7–9 CU/h, L4/T4 ≈ 1.5–2 CU/h. A100-40GB is too small (the notebook stops with an explanation). Big-GPU allocation (H100/G4/A100) can fail with `CreateAssignment … Precondition check failed`, and the runtime dialog may say *“Not seeing the GPUs you'd expect? Check your recurrence date”*. That is **not necessarily out of compute units**: in one real attempt the balance was fine and G4/H100/A100 were all refused for many rounds. A per-billing-cycle quota or stock limit is a guess, not documented by Google. Check your balance/banners, retry at another time, or fall back to A100-80GB; don't churn create/delete cycles. Details: [docs/gpu-and-cost.md](docs/gpu-and-cost.md).
 
 ### Security
 The quick-tunnel URL is public; the key is the only protection. Never commit keys; notebook copies saved *with outputs* contain your key; stop the runtime when done; to rotate the key delete `/content/stack/API_KEY.txt` and re-run cell ⑥ (the gateway re-reads the file) or start a fresh runtime. See [docs/security.md](docs/security.md).
 
 ### Known issues
-[docs/known-issues.md](docs/known-issues.md): reranker scores are compressed between near-duplicate candidates (template is byte-identical to vLLM's official one; use `tools/rerank_selftest.py`), embeddings are slow in large batches over the tunnel (use `dimensions=`), CosyVoice needs `setuptools<81` (fixed here, not yet re-verified on a real GPU), H100/G4 availability, quick tunnels time out non-streaming requests at ~100 s.
+[docs/known-issues.md](docs/known-issues.md): reranker scores are compressed between near-duplicate candidates (template is byte-identical to vLLM's official one; use `tools/rerank_selftest.py`), embeddings are slow in large batches over the tunnel (use `dimensions=`), CosyVoice needs `setuptools<81` (fixed here, not yet re-verified on a real GPU), big-GPU availability, quick tunnels time out non-streaming requests at ~100 s, vLLM's JSON-schema guided decoding (XGrammar) returned HTTP 400 on this setup (use `response_format={"type":"json_object"}`).
 
 ### License
 Apache-2.0, see [LICENSE](LICENSE) and [NOTICE](NOTICE). Third-party software and model weights downloaded at runtime keep their own licenses.

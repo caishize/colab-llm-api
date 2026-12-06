@@ -3,7 +3,7 @@
 ## 威胁模型
 - 网关通过 Cloudflare **quick tunnel**（`*.trycloudflare.com`）暴露到公网。地址是随机的，但**不是秘密**——任何知道地址的人都能连到网关。唯一的访问控制是网关里那把 API Key。
 - 网关对除 `/health` 之外的所有路由校验 `Authorization: Bearer <key>`，缺失或错误一律 `401`。Notebook 的验收步骤会实测 8 条路由 × 不带/错 Key 的 401。
-- 各后端（vLLM、TTS、ASR）只监听 `127.0.0.1`，不直接暴露。
+- 各后端（vLLM、TTS、ASR）只监听 `127.0.0.1`，不直接暴露。**不要把 vLLM 直接挂到隧道上再靠 `--api-key` 保护**：`--api-key` 只覆盖 `/v1`、`/v2`、`/inference`、`/cohere` 前缀，`/invocations`、`/tokenize`、`/metrics` 等仍然免认证。本仓库所有 Notebook 都通过网关公开，验收阶段会实测这些路由返回 401。
 - Key 用 `secrets.token_urlsafe(32)` 在 Colab 里运行时生成（前缀 `clk-`），写入 `/content/stack/API_KEY.txt`（权限 600），**只会出现在你自己的 Notebook 输出里**。仓库里没有任何 Key。
 
 ## 你要做的

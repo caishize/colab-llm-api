@@ -10,4 +10,5 @@ runtime, each under its own license (check the model cards before use):
   - FunAudioLLM/CosyVoice (Apache-2.0)      https://github.com/FunAudioLLM/CosyVoice
   - faster-whisper (MIT)                    https://github.com/SYSTRAN/faster-whisper
   - Qwen model weights (see each HF model card for its license)  https://huggingface.co/Qwen
+Other software installed at runtime (pip/apt: FastAPI, uvicorn, httpx, ffmpeg, PyTorch, ...) is likewise under its own license.
 No third-party source code or weights are redistributed here.

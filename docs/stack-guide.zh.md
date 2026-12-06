@@ -18,7 +18,7 @@
 
 ## 怎么跑
 1. Colab 打开 notebook → 运行时类型选 **H100**，勾「高 RAM」→ `全部运行`。
-2. 全程约 35–60 分钟（安装 5–15、下载 10–30、启动 15–25）。
+2. 全程约 45–80 分钟（安装 5–15、下载 10–30、启动 20–35）。
 3. ⑫ 验收输出 ✅/❌ 汇总；⑬ 打印 Base URL、各角色 model 名、Python 示例、环境变量块（Key 用 `<COLAB_API_KEY>` 占位）。**真实 Key 只在你自己的 Notebook 输出里，并存在 Colab 的 `/content/stack/API_KEY.txt`，不要贴到聊天或提交到 git。**
 4. ⑭ 保活会一直跑，不要停。用完把 ⑮ 的 `STOP_NOW` 改成 `True` 单独运行 → 杀进程 + `runtime.unassign()`。
 
