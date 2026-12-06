@@ -89,7 +89,7 @@ Google 没有公布官方费率，下面是社区报告的**大致**数字（会
 ### 安全须知
 - **临时隧道的地址是公网的**，任何人拿到地址都能打到网关；唯一的保护是那把 Key。Key 在新运行时里随机生成；怀疑泄漏就立刻停止运行时（服务随之下线），或在 Colab 里删掉 `/content/stack/API_KEY.txt` 后重跑 ⑥ 换新 Key（网关会按文件修改时间自动重新读取）。
 - 不要把 Key 贴进聊天、Issue、截图，不要提交到 git（`.gitignore` 已忽略 `API_KEY.txt`、`.env`、`*.key`）。
-- **带输出的 Notebook 副本里有你的 Key**：不要用「在 GitHub 中保存副本」或公开分享带输出的 Notebook。本仓库的 Notebook 全部无输出，CI 会检查。
+- **带输出的 Notebook 副本里有你的 Key**：不要用「在 GitHub 中保存副本」或公开分享带输出的 Notebook。本仓库的 Notebook 全部无输出（`ci/` 里的可选工作流会检查）。
 - 用完立即停止运行时，既省计算单元，也消除暴露面。
 - 更多见 [docs/security.md](docs/security.md)。
 
