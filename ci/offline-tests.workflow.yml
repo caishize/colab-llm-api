@@ -29,6 +29,12 @@ jobs:
                  for c in json.load(open(p))["cells"] if c["cell_type"] == "code" and (c.get("outputs") or c.get("execution_count"))]
           sys.exit(f"outputs found in: {set(bad)}" if bad else 0)
           PY
+      - name: Lint (pyflakes) and no committed secrets
+        run: |
+          python -m pyflakes stack tools
+          if git grep -nIE "clk-[A-Za-z0-9_-]{16,}|hf_[A-Za-z0-9]{30,}|sk-[A-Za-z0-9]{20,}|AIza[0-9A-Za-z_-]{30,}|gh[pousr]_[A-Za-z0-9]{30,}" -- . ':!ci'; then
+            echo "possible secret committed"; exit 1
+          fi
       - name: Unit tests (gateway, TTS server, reranker template)
         working-directory: stack/tests
         run: |
@@ -41,6 +47,7 @@ jobs:
           NB_NAME=deploy_stack_h100.ipynb python check_notebook.py
           NB_NAME=deploy_stack_a100.ipynb python check_notebook.py
           NB_NAME=deploy_llm_a100.ipynb python check_notebook.py
+          NB_NAME=deploy_single_qwen4.ipynb python check_notebook.py
       - name: Fake-GPU dry runs (whole notebook, no GPU)
         working-directory: stack/tests
         run: |

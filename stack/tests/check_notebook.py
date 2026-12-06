@@ -27,6 +27,8 @@ for i, c in enumerate(nb.cells):
 print("py_compile: OK for", n_ok, "code cells")
 allf = os.path.join(tmp, "notebook_all.py"); open(allf, "w").write("\n\n".join(main_parts))
 r = subprocess.run([sys.executable, "-m", "pyflakes", allf], capture_output=True, text=True)
-print("pyflakes (notebook code concatenated):\n" + (r.stdout or "  no issues") + r.stderr)
+# the cleanup cell deliberately re-imports modules so it also works after a kernel restart -> not a problem
+issues = [l for l in r.stdout.splitlines() if "redefinition of unused" not in l]
+print("pyflakes (notebook code concatenated):\n" + ("\n".join(issues) or "  no issues") + r.stderr)
 import shutil; shutil.rmtree(tmp, ignore_errors=True)
-sys.exit(0)
+sys.exit(1 if issues or r.returncode > 1 else 0)
