@@ -1,0 +1,48 @@
+# Copy this file to .github/workflows/ci.yml to enable CI (pushing workflow files needs a token with the `workflow` scope).
+name: offline-tests
+on:
+  push:
+  pull_request:
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
+      - run: pip install -r requirements-dev.txt
+      - name: Notebooks are up to date with the build scripts
+        run: |
+          python tools/build_stack_notebook.py
+          python tools/build_stack_notebook.py --gpu a100
+          python tools/build_single_model_notebook.py
+          git diff --exit-code notebooks
+      - name: Notebooks contain no outputs / execution counts
+        run: |
+          python - <<'PY'
+          import glob, json, sys
+          bad = [p for p in glob.glob("notebooks/*.ipynb")
+                 for c in json.load(open(p))["cells"] if c["cell_type"] == "code" and (c.get("outputs") or c.get("execution_count"))]
+          sys.exit(f"outputs found in: {set(bad)}" if bad else 0)
+          PY
+      - name: Unit tests (gateway, TTS server, reranker template)
+        working-directory: stack/tests
+        run: |
+          python test_gateway.py
+          python test_tts_server.py
+          python test_reranker_template.py
+      - name: Static notebook checks
+        working-directory: stack/tests
+        run: |
+          NB_NAME=deploy_stack_h100.ipynb python check_notebook.py
+          NB_NAME=deploy_stack_a100.ipynb python check_notebook.py
+      - name: Fake-GPU dry runs (whole notebook, no GPU)
+        working-directory: stack/tests
+        run: |
+          python dryrun_notebook.py h100
+          python dryrun_notebook.py a100
+          python dryrun_notebook.py a100-40gb
+          python dryrun_notebook.py a100-fp8crash

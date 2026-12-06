@@ -1,0 +1,21 @@
+# secrets -- never commit
+API_KEY.txt
+*API_KEY*
+.env
+.env.*
+*.key
+*.pem
+secrets/
+# runtime / local
+state.json
+env_block.txt
+*.log
+.venv*/
+venv/
+__pycache__/
+*.pyc
+.ipynb_checkpoints/
+# keep notebooks output-free (outputs contain your real key)
+*.wav
+*.mp3
+!stack/tests/fakes/**/*.wav

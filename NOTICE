@@ -1,0 +1,13 @@
+colab-llm-api
+Copyright 2026 caishize
+
+Licensed under the Apache License, Version 2.0.
+
+This repository only contains deployment scripts. It downloads and runs third-party software and model weights at
+runtime, each under its own license (check the model cards before use):
+  - vLLM (Apache-2.0)                       https://github.com/vllm-project/vllm
+  - cloudflared (Apache-2.0)                https://github.com/cloudflare/cloudflared
+  - FunAudioLLM/CosyVoice (Apache-2.0)      https://github.com/FunAudioLLM/CosyVoice
+  - faster-whisper (MIT)                    https://github.com/SYSTRAN/faster-whisper
+  - Qwen model weights (see each HF model card for its license)  https://huggingface.co/Qwen
+No third-party source code or weights are redistributed here.

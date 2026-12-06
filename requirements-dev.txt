@@ -1,0 +1,12 @@
+# Only needed to run the offline tests / rebuild the notebooks (no GPU required). ffmpeg must be on PATH.
+fastapi
+uvicorn
+httpx
+requests
+numpy
+soundfile
+python-multipart
+jinja2
+nbformat
+pyflakes
+ipython

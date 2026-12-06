@@ -1,0 +1,77 @@
+#!/usr/bin/env python3
+"""Fake `vllm serve`: emulates the OpenAI endpoints the notebook uses (no GPU)."""
+import sys, os, json, re, time, asyncio, hashlib
+args = sys.argv[1:]
+def opt(name, default=None):
+    return args[args.index(name) + 1] if name in args else default
+port, served = int(opt("--port")), opt("--served-model-name")
+util = float(opt("--gpu-memory-utilization", "0.1"))
+gdir = os.environ.get("FAKE_GPU_DIR", "/tmp")
+print("fake vllm args:", args, flush=True)
+TOTAL_MIB = int(os.environ.get("FAKE_GPU_MIB", "81559"))
+CC = float(os.environ.get("FAKE_GPU_CC", "9.0"))
+os.makedirs(gdir, exist_ok=True)
+with open(os.path.join(gdir, f"args_{served}.jsonl"), "a") as _f:
+    _f.write(json.dumps(args) + "\n")
+if CC < 8.9:   # emulate the real Ampere behaviour found in vLLM main (qwen4_exp/nvidia/qsa.py, qsa_indexer.py)
+    if opt("--kv-cache-dtype") == "nvfp4":
+        print(f"NotImplementedError: QSA NVFP4 is not supported on {CC}", flush=True); sys.exit(1)
+    if "--attention-config.indexer_kv_dtype" in args and opt("--attention-config.indexer_kv_dtype") == "fp8":
+        print("ValueError: indexer_kv_dtype='fp8' requires SM89+ for the Qwen4Exp QSA indexer; use indexer_kv_dtype='bf16' or 'auto'.", flush=True); sys.exit(1)
+if os.environ.get("FAKE_FP8KV_CRASH") and opt("--kv-cache-dtype") == "fp8":
+    print("triton.compiler.errors.CompilationError: unsupported pointer type fp8e4nv on sm_80", flush=True); sys.exit(1)
+fail_marker = os.path.join(gdir, f"failed_once_{served}")
+if os.environ.get("FAKE_FAIL_FIRST") == served and not os.path.exists(fail_marker):
+    open(fail_marker, "w").write("1")
+    time.sleep(1)
+    print("ValueError: To serve at least one request with the models's max seq len (131072), (5.2 GiB KV cache is needed, which is larger than the available KV cache memory (3.1 GiB).", flush=True)
+    sys.exit(1)
+open(os.path.join(gdir, f"{port}.mib"), "w").write(str(int(util * TOTAL_MIB)))
+import atexit; atexit.register(lambda: os.path.exists(os.path.join(gdir, f"{port}.mib")) and os.remove(os.path.join(gdir, f"{port}.mib")))
+import signal; signal.signal(signal.SIGTERM, lambda *a: sys.exit(0))
+from fastapi import FastAPI, Request
+from fastapi.responses import StreamingResponse
+import uvicorn
+app = FastAPI()
+ml = int(opt("--max-model-len", "8192"))
+@app.get("/health")
+def h(): return {}
+@app.get("/v1/models")
+def m(): return {"object": "list", "data": [{"id": served, "max_model_len": ml}]}
+def emb(t, d=2560):
+    import numpy as np
+    v = np.zeros(d)
+    for i in range(len(t) - 1):
+        v[int(hashlib.md5(t[i:i+2].encode()).hexdigest(), 16) % d] += 1
+    return (v / (np.linalg.norm(v) or 1)).tolist()
+@app.post("/v1/chat/completions")
+async def chat(r: Request):
+    b = await r.json()
+    assert b["model"] == served, b
+    if b.get("tools"):
+        return {"choices": [{"message": {"role": "assistant", "content": None, "tool_calls": [{"id": "c1", "type": "function", "function": {"name": "get_weather", "arguments": json.dumps({"city": "吉隆坡"}, ensure_ascii=False)}}]}}]}
+    if b.get("stream"):
+        async def g():
+            for w in ["夜市", "灯火", "通明"]:
+                yield f"data: {json.dumps({'choices':[{'delta':{'content':w}}]}, ensure_ascii=False)}\n\n"; await asyncio.sleep(0.02)
+            yield "data: " + json.dumps({"choices": [], "usage": {"completion_tokens": 3}}) + "\n\n"
+            yield "data: [DONE]\n\n"
+        return StreamingResponse(g(), media_type="text/event-stream")
+    return {"choices": [{"message": {"content": f"我是 {served}（reasoning_effort={b.get('reasoning_effort')}）"}}], "usage": {}}
+@app.post("/v1/embeddings")
+async def e(r: Request):
+    b = await r.json(); inp = b["input"] if isinstance(b["input"], list) else [b["input"]]
+    d = b.get("dimensions") or 2560
+    return {"data": [{"index": i, "embedding": emb(t)[:d]} for i, t in enumerate(inp)]}
+@app.post("/v1/rerank")
+@app.post("/rerank")
+async def rr(r: Request):
+    b = await r.json(); q = b["query"]
+    s = [(i, len(set(q) & set(d)) / len(set(q))) for i, d in enumerate(b["documents"])]
+    return {"results": [{"index": i, "relevance_score": sc} for i, sc in sorted(s, key=lambda x: -x[1])]}
+@app.post("/v1/audio/transcriptions")
+async def asr(r: Request):
+    f = await r.form(); data = await f["file"].read()
+    assert data[:4] == b"RIFF"
+    return {"text": "大家好，欢迎来到吉隆坡。今晚我们去亚罗街吃沙爹和烤鸡翅。"}
+uvicorn.run(app, host="127.0.0.1", port=port, log_level="warning")

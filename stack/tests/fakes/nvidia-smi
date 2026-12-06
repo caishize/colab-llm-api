@@ -1,0 +1,18 @@
+#!/usr/bin/env python3
+import sys, os, glob
+a = " ".join(sys.argv[1:])
+# fake usage: 1 GiB + per running fake service a fixed amount (read from marker files)
+used = 1024 + sum(int(open(f).read()) for f in glob.glob(os.environ.get("FAKE_GPU_DIR", "/tmp") + "/*.mib") if os.path.exists(f))
+total = int(os.environ.get("FAKE_GPU_MIB", "81559"))
+name = os.environ.get("FAKE_GPU_NAME", "NVIDIA H100 80GB HBM3")
+cc = os.environ.get("FAKE_GPU_CC", "9.0")
+if "--query-gpu=name" in a:
+    print(f"{name}, {total}, 580.65.06" + (f", {cc}" if "compute_cap" in a else ""))
+elif "--query-gpu=memory.used,memory.total,utilization.gpu" in a:
+    print(f"{used}, {total}, 3, 41")
+elif "--query-gpu=memory.used,memory.total" in a:
+    print(f"{used}, {total}" if "noheader" in a else f"memory.used [MiB], memory.total [MiB]\n{used} MiB, {total} MiB")
+elif "--query-compute-apps" in a:
+    print("")
+else:
+    print(f"| NVIDIA-SMI 580.65.06   Driver Version: 580.65.06   CUDA Version: 13.0 |\n| 0  {name} | {used}MiB / {total}MiB |")
