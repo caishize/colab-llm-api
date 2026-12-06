@@ -1,5 +1,5 @@
 """Dry-run of gateway.py against stub backends (no GPU). Run: python test_gateway.py"""
-import json, os, subprocess, sys, time, io, tempfile, signal
+import json, os, subprocess, sys, time, tempfile, signal
 import requests
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -74,6 +74,12 @@ try:
         for line in resp.iter_lines():
             if line: chunks.append((round(time.time() - t0, 2), line[:40]))
     check("streaming passthrough (SSE, 4 events, incremental)", ctype.startswith("text/event-stream") and len(chunks) == 4 and chunks[-1][0] - chunks[0][0] > 0.08, (ctype, chunks))
+    # client disconnect mid-stream must close the upstream request (so vLLM aborts the generation)
+    with requests.post(f"{B}/v1/chat/completions", headers=H, json={"model": "qwen4-35b-a3b", "messages": [], "slow": True}, stream=True) as resp:
+        next(resp.iter_lines())
+    time.sleep(1.5)
+    st = requests.get(f"http://127.0.0.1:{P['chat']}/_state").json()
+    check("client disconnect closes upstream stream", st["slow_open"] == 1 and st["slow_closed"] == 1, st)
     # embeddings default + alias
     r = requests.post(f"{B}/v1/embeddings", headers=H, json={"input": ["a"]}).json()
     check("embeddings default model", r["backend"] == "embed" and r["body"]["model"] == "qwen3-embedding-4b", r)
@@ -89,6 +95,9 @@ try:
                       data={"model": "whisper-1", "language": "zh"}).json()
     check("ASR multipart routed + model rewritten", r["backend"] == "asr" and r["fields"]["model"] == "qwen3-asr-1.7b" and r["fields"]["language"] == "zh", r)
     check("ASR mp3 transcoded to wav", r["file"]["magic"] == "RIFF" and r["file"]["name"] == "a.wav", r)
+    r = requests.post(f"{B}/v1/audio/transcriptions", headers=H, files={"file": ("a.mp3", open(mp3, "rb"), "audio/mpeg")},
+                      data={"model": "whisper-1", "timestamp_granularities[]": ["word", "segment"]}).json()
+    check("repeated multipart fields are preserved", [v for k, v in r["fields_multi"] if k == "timestamp_granularities[]"] == ["word", "segment"], r)
     # TTS
     r = requests.post(f"{B}/v1/audio/speech", headers=H, json={"model": "tts-1", "input": "你好", "voice": "alloy", "response_format": "wav"})
     check("TTS audio passthrough", r.status_code == 200 and r.content[:4] == b"RIFF" and r.headers["content-type"].startswith("audio/wav"), r.headers)

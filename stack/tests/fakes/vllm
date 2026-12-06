@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Fake `vllm serve`: emulates the OpenAI endpoints the notebook uses (no GPU)."""
-import sys, os, json, re, time, asyncio, hashlib
+import sys, os, json, time, asyncio, hashlib
 args = sys.argv[1:]
 def opt(name, default=None):
     return args[args.index(name) + 1] if name in args else default

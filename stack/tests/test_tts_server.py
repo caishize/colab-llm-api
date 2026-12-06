@@ -1,5 +1,5 @@
 """Exercise tts_server.py request handling with a fake CosyVoice model and a fake torch (no GPU)."""
-import os, sys, types, tempfile, contextlib, json
+import os, sys, types, tempfile, contextlib
 import numpy as np
 tmp = tempfile.mkdtemp()
 os.makedirs(f"{tmp}/repo/asset"); open(f"{tmp}/repo/asset/zero_shot_prompt.wav", "wb").write(b"RIFF")

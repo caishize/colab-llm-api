@@ -210,9 +210,12 @@ async def proxy(full_path: str, request: Request):
         for k, v in form.multi_items():
             if hasattr(v, "read"):
                 files[k] = (v.filename or "audio", await v.read(), v.content_type or "application/octet-stream")
+            elif k in fields:   # repeated field (e.g. timestamp_granularities[]): keep every value
+                fields[k] = (fields[k] if isinstance(fields[k], list) else [fields[k]]) + [v]
             else:
                 fields[k] = v
-        m, e = find_model(cfg, fields.get("model"), role)
+        mname = fields.get("model")
+        m, e = find_model(cfg, mname[0] if isinstance(mname, list) else mname, role)
         if e:
             return e
         fields["model"] = m["backend_model"]
