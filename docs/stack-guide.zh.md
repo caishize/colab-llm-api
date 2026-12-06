@@ -1,6 +1,6 @@
 # Colab H100 / G4 模型全家桶：一键部署说明
 
-文件：`notebooks/deploy_stack_h100.ipynb`（由 `tools/build_stack_notebook.py` 生成，**改动请改构建脚本和 `stack/` 里的源文件再重新生成**）。A100 版见 [a100.zh.md](a100.zh.md)。
+文件：`notebooks/deploy_stack_h100.ipynb`（由 `tools/build_stack_notebook.py` 生成，**改动请改构建脚本和 `stack/` 里的源文件再重新生成**）。A100 全家桶见 [a100.zh.md](a100.zh.md)；只要决策大模型见 [llm-a100.zh.md](llm-a100.zh.md)。在 ① 把 `SERVICES_SET` 改成 `"llm"` 也可以只启动大模型（显存比例自动提到 0.90）。
 
 ## 部署了什么
 同一张 H100 80GB 上跑 5 个服务，对外只有 **1 个网关端口 → 1 条 Cloudflare 临时隧道 → 1 把 `clk-...` Key**。除 `/health` 外所有路由不带 Key 都返回 401。

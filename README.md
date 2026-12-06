@@ -7,9 +7,10 @@
 
 | 打开 Notebook（在 Colab 里运行） | GPU |
 |---|---|
-| [![Open in Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/caishize/colab-llm-api/blob/main/notebooks/deploy_stack_a100.ipynb) `deploy_stack_a100.ipynb` | A100 **80GB**（已实测） |
-| [![Open in Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/caishize/colab-llm-api/blob/main/notebooks/deploy_stack_h100.ipynb) `deploy_stack_h100.ipynb` | H100 80GB / G4 96GB（只在假 GPU 上跑通，没在真 H100 上测过） |
-| [![Open in Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/caishize/colab-llm-api/blob/main/notebooks/deploy_single_qwen4.ipynb) `deploy_single_qwen4.ipynb` | 只部署一个大模型（G4 96GB 方案，未在真卡上测过） |
+| [![Open in Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/caishize/colab-llm-api/blob/main/notebooks/deploy_llm_a100.ipynb) `deploy_llm_a100.ipynb` | **只部署决策大模型**（A100 **80GB**，整卡给 Qwen4，优先 131072 上下文）。用法见 [docs/llm-a100.zh.md](docs/llm-a100.zh.md) |
+| [![Open in Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/caishize/colab-llm-api/blob/main/notebooks/deploy_stack_a100.ipynb) `deploy_stack_a100.ipynb` | 全家桶（A100 **80GB**，已实测）。只要大模型时可在 ① 把 `SERVICES_SET` 改成 `"llm"` |
+| [![Open in Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/caishize/colab-llm-api/blob/main/notebooks/deploy_stack_h100.ipynb) `deploy_stack_h100.ipynb` | 全家桶（H100 80GB / G4 96GB；只在假 GPU 上跑通，没在真 H100 上测过） |
+| [![Open in Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/caishize/colab-llm-api/blob/main/notebooks/deploy_single_qwen4.ipynb) `deploy_single_qwen4.ipynb` | 旧的 G4 96GB / BF16 单模型方案，**A100 上不能直接跑**；请改用 `deploy_llm_a100` |
 
 > ⚠️ 个人/开发用途。Colab 不是用来永久托管服务的：会话有时长上限、可能被回收，请遵守 [Google Colab 服务条款](https://research.google.com/colaboratory/tos_v3.html)。本项目与 Google、Alibaba/Qwen 无关。
 
@@ -24,8 +25,11 @@ Gemini 的部分订阅（例如 Ultra）附带 Colab Pro / Pro+ 和每月的计�
 
 > Gemini 订阅里的 **Flow 积分**只能在 Flow 网站里用，**没有官方 API**，所以不在这套 API 里。怎么用见 [docs/flow.md](docs/flow.md)。
 
-### 快速开始（约 45–80 分钟，大部分是下载和加载）
-1. 点上面的 **Open in Colab**（A100 80GB 版）。
+### 快速开始
+**只要一个决策大模型**（推荐接入自己的应用）：点上面的 `deploy_llm_a100.ipynb`，约 30–60 分钟，下载约 60GB。步骤相同，⑬ 会打印 Base URL、Key 和环境变量块。说明见 [docs/llm-a100.zh.md](docs/llm-a100.zh.md)。
+
+**全家桶**（大模型 + 向量 + 重排 + 语音，约 45–80 分钟，大部分是下载和加载）：
+1. 点上面的 **Open in Colab**（`deploy_stack_a100.ipynb`）。
 2. 菜单 *代码执行程序 → 更改运行时类型*：硬件选 **A100**（要 80GB 那种）、打开**高 RAM**。
 3. *代码执行程序 → 全部运行*。每个 Cell 的说明都写在 Notebook 里；失败的可选服务会被跳过。
 4. 跑完后看 ⑬ 的输出：**Base URL**（`https://xxxx.trycloudflare.com/v1`）和 **API Key**（`clk-…`，每次运行随机生成，只出现在你自己的 Notebook 输出和 Colab 的 `/content/stack/API_KEY.txt` 里）。
@@ -98,8 +102,8 @@ Google 没有公布官方费率，下面是社区报告的**大致**数字（会
 
 ### 仓库结构
 ```
-notebooks/   生成好的 Notebook（无输出）：deploy_stack_a100 / deploy_stack_h100 / deploy_single_qwen4
-tools/       构建脚本：build_stack_notebook.py [--gpu a100]、a100_profile.py、build_single_model_notebook.py、rerank_selftest.py
+notebooks/   生成好的 Notebook（无输出）：deploy_llm_a100 / deploy_stack_a100 / deploy_stack_h100 / deploy_single_qwen4
+tools/       构建脚本：build_stack_notebook.py [--gpu a100] [--services llm]、a100_profile.py、llm_only_profile.py、build_single_model_notebook.py、rerank_selftest.py
 stack/       被内嵌进 Notebook 的服务源码：gateway.py、tts_server.py、fw_server.py、qwen3_reranker.jinja
 stack/tests/ 离线测试（不需要 GPU）：网关、TTS 服务、重排模板、Notebook 静态检查、假 GPU 全流程演练
 ci/          GitHub Actions 工作流（离线测试）：复制到 `.github/workflows/ci.yml` 即可启用（见下）
@@ -110,9 +114,10 @@ docs/        使用指南、模型与显存、GPU 与成本、Flow、安全、�
 改动请改 `tools/` 和 `stack/` 里的源文件再重新生成：
 ```bash
 pip install -r requirements-dev.txt          # 还需要 ffmpeg
-python tools/build_stack_notebook.py && python tools/build_stack_notebook.py --gpu a100 && python tools/build_single_model_notebook.py
+python tools/build_stack_notebook.py && python tools/build_stack_notebook.py --gpu a100
+python tools/build_stack_notebook.py --gpu a100 --services llm && python tools/build_single_model_notebook.py
 cd stack/tests && python test_gateway.py && python test_tts_server.py && python test_reranker_template.py
-NB_NAME=deploy_stack_a100.ipynb python check_notebook.py && python dryrun_notebook.py a100
+NB_NAME=deploy_llm_a100.ipynb python check_notebook.py && python dryrun_notebook.py a100-llm
 ```
 
 ---
@@ -127,15 +132,20 @@ For: Gemini subscribers who already have Colab access and want to use idle GPU q
 Note: the **Flow points** that come with Gemini plans only work on the Flow website and have no official API; see [docs/flow.md](docs/flow.md).
 
 ### Quick start
-1. Click **Open in Colab** above (A100 80GB notebook is the tested one).
+**LLM only** (recommended if you just need a chat/completions endpoint): open `deploy_llm_a100.ipynb`, *Runtime → Change runtime type* → **A100** 80GB + High-RAM, then *Run all* (≈30–60 min, ~60GB download). Cell ⑬ prints the Base URL, API key and an env block. Details: [docs/llm-a100.zh.md](docs/llm-a100.zh.md).
+
+**Full stack**:
+1. Click **Open in Colab** above (`deploy_stack_a100.ipynb`).
 2. *Runtime → Change runtime type*: **A100** (the 80GB variant), High-RAM on.
 3. *Runtime → Run all* (≈45–80 min, mostly downloads and model loading). Optional services that fail are skipped.
 4. Read the output of cell ⑬: **Base URL** and **API Key** (`clk-…`, generated at runtime, shown only in *your* notebook output and in `/content/stack/API_KEY.txt` on the Colab VM).
 5. Use any OpenAI SDK / curl with that base URL and key (examples above).
 6. **Stop when done**: set `STOP_NOW = True` in the last cell and run it (calls `runtime.unassign()`). Closing the tab does not stop billing.
 
+To run only the LLM from the full-stack notebook, set `SERVICES_SET = "llm"` in cell ① (the memory share is raised to 0.90 and 131072 context is tried first).
+
 ### Architecture, models, memory split
-vLLM nightly (LLM `Qwen/Qwen4-35B-A3B-FP8`, `Qwen3-Embedding-4B`, `Qwen3-Reranker-4B`, `Qwen3-ASR-1.7B`) + CosyVoice3 TTS in its own Python 3.10 venv + FastAPI gateway + cloudflared quick tunnel. GPU memory split on an 80GB card: LLM ≈ 0.56–0.57, embedding 0.13, reranker 0.13, ASR 0.08, TTS ≈ 4.5 GiB (≈ 77 GiB total). See [docs/models.md](docs/models.md).
+vLLM nightly (LLM `Qwen/Qwen4-35B-A3B-FP8`, `Qwen3-Embedding-4B`, `Qwen3-Reranker-4B`, `Qwen3-ASR-1.7B`) + CosyVoice3 TTS in its own Python 3.10 venv + FastAPI gateway + cloudflared quick tunnel. GPU memory split on an 80GB card: full stack LLM ≈ 0.56–0.57, embedding 0.13, reranker 0.13, ASR 0.08, TTS ≈ 4.5 GiB (≈ 77 GiB total); LLM-only uses 0.90. See [docs/models.md](docs/models.md) and [docs/llm-a100.zh.md](docs/llm-a100.zh.md).
 
 ### GPU choice and cost (approximate, community-reported)
 H100 ≈ 18 CU/h, G4 ≈ 10 CU/h, A100 ≈ 7–9 CU/h, L4/T4 ≈ 1.5–2 CU/h. A100-40GB is too small (the notebook stops with an explanation). H100/G4 allocation often fails with `Precondition check failed`; retry or fall back to A100-80GB. Details: [docs/gpu-and-cost.md](docs/gpu-and-cost.md).

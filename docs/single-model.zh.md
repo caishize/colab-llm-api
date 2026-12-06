@@ -2,7 +2,8 @@
 
 文件：`notebooks/deploy_single_qwen4.ipynb`（由 `tools/build_single_model_notebook.py` 生成，已用 nbformat 校验）。
 
-> ⚠️ 这是更早的「只部署一个大模型」方案：针对 G4 96GB + BF16 权重编写，**没有在真卡上实测过**。想要完整服务（向量/重排/语音）并且已实测，请用 `deploy_stack_a100`，见 [stack-guide.zh.md](stack-guide.zh.md) 和 [a100.zh.md](a100.zh.md)。
+> ⚠️ 这是更早的「只部署一个大模型」方案：针对 G4 96GB + BF16 权重编写，**没有在真卡上实测过**，并且启动参数硬编码了 NVFP4 KV / indexer fp8，**在 A100 上不能直接跑**。
+> 在 A100 80GB 上只部署决策大模型，请用 [`deploy_llm_a100.ipynb`](llm-a100.zh.md)。想要完整服务（向量/重排/语音）并且已实测，请用 `deploy_stack_a100`，见 [stack-guide.zh.md](stack-guide.zh.md) 和 [a100.zh.md](a100.zh.md)。
 
 ## 一、上传 / 打开
 1. 打开 <https://colab.research.google.com> → **文件 (File) → 上传笔记本 (Upload notebook)** → 选择 `deploy_single_qwen4.ipynb`。

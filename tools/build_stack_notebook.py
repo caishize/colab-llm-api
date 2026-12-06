@@ -1,7 +1,9 @@
 """Build the model-stack notebook: Qwen4 LLM + embeddings + reranker + ASR + TTS behind one gateway/tunnel/key.
 
-Usage:  python build_stack_notebook.py            (writes notebooks/deploy_stack_h100.ipynb)
-        python build_stack_notebook.py --gpu a100 (writes notebooks/deploy_stack_a100.ipynb: A100-80GB variant, patches live in a100_profile.py)
+Usage:  python build_stack_notebook.py                         (writes notebooks/deploy_stack_h100.ipynb)
+        python build_stack_notebook.py --gpu a100              (writes notebooks/deploy_stack_a100.ipynb; patches in a100_profile.py)
+        python build_stack_notebook.py --gpu a100 --services llm
+            (writes notebooks/deploy_llm_a100.ipynb: decision LLM only, ~0.90 GPU memory, 131072 context first)
 The service scripts live in ./stack/ (gateway.py, tts_server.py, fw_server.py, qwen3_reranker.jinja)
 and are embedded as %%writefile cells; tests in ./stack/tests run them locally against stubs.
 """
@@ -11,7 +13,11 @@ import nbformat as nbf
 
 _ap = argparse.ArgumentParser()
 _ap.add_argument("--gpu", choices=["h100", "a100"], default="h100", help="target GPU profile (default h100)")
-PROFILE = _ap.parse_args().gpu
+_ap.add_argument("--services", choices=["all", "llm"], default="all",
+                 help="all = full stack (default); llm = decision model only, writes deploy_llm_<gpu>.ipynb")
+_args = _ap.parse_args()
+PROFILE = _args.gpu
+SERVICES_PROFILE = _args.services
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
@@ -55,6 +61,7 @@ md(r"""
 
 > ⚠️ **显存很紧（80GB 装 5 个模型）。** 启动顺序固定为：大模型 → 向量 → 重排 → 语音识别 → 配音，每启动一个就打印一次 `nvidia-smi`。大模型、向量、重排是**核心**，失败会停下并打印日志；**配音、语音识别是可选的**，失败/显存不够只会记录原因并跳过，其它服务照常交付。
 > 大模型启动失败会自动降级重试：上下文 131072 → 65536 → 32768；若 H100 不支持 NVFP4 KV 缓存则自动改用 FP8 KV。
+> 只要决策大模型、不要向量/重排/语音时：把 ① 里的 `SERVICES_SET` 改成 `"llm"`（整卡给大模型，显存比例自动提到 0.90，优先冲 131072 上下文）。也可以直接打开 `deploy_llm_a100.ipynb`，无需改配置。
 """)
 
 md("## ① 配置（只需改这里）")
@@ -83,6 +90,9 @@ ALLOW_H100      = True    # 默认允许 H100。想避免 H100 过快消耗计�
 ENABLE_ASR      = True    # 语音识别（可选服务）
 ASR_FALLBACK_FW = True    # Qwen3-ASR 失败时改用 faster-whisper large-v3
 ENABLE_TTS      = True    # CosyVoice3 配音（可选服务）
+# 要启动的服务："all" = 全家桶；"llm" = 只部署决策大模型（整卡给它，显存比例自动提到 0.90，优先 131072 上下文）。
+# 也可以写逗号列表，例如 "llm,embed"。ENABLE_ASR / ENABLE_TTS 仍可单独关掉可选服务。
+SERVICES_SET    = "all"
 TEXT_ONLY       = True    # 大模型只开文本（--language-model-only，省掉视觉编码器显存）；要看图改 False（显存更紧）
 USE_MTP         = True    # Qwen4 自带 MTP 投机解码（官方推荐）
 TTS_FP16        = True    # CosyVoice3 半精度，省显存
@@ -122,6 +132,30 @@ try:
 except Exception:
     pass
 print("HF_TOKEN:", "已设置" if HF_TOKEN else "未设置（这些仓库都是公开的，不填也能下载）")
+
+# ---------------- 服务选择（必须在工具函数之前生效，后面的 Cell 都认 WANTED / ENABLE_*）----------------
+_ALLOWED = {"llm", "embed", "rerank", "asr", "tts"}
+_raw = SERVICES_SET.strip().lower() if isinstance(SERVICES_SET, str) else ""
+if _raw in ("all", "*", "full"):
+    WANTED = set(_ALLOWED)
+elif _raw in ("llm", "chat"):
+    WANTED = {"llm"}
+else:
+    WANTED = {x.strip() for x in _raw.split(",") if x.strip()}
+_bad = WANTED - _ALLOWED
+if _bad or "llm" not in WANTED:
+    raise ValueError(f"SERVICES_SET={SERVICES_SET!r} 无效：必须包含 llm，且只能是 {sorted(_ALLOWED)} 或 all")
+if not ENABLE_ASR:
+    WANTED.discard("asr")
+if not ENABLE_TTS:
+    WANTED.discard("tts")
+ENABLE_ASR = "asr" in WANTED
+ENABLE_TTS = "tts" in WANTED
+if WANTED <= {"llm"} and LLM_GPU_UTIL < 0.85:
+    print(f"ℹ️ 只部署大模型：把 LLM_GPU_UTIL 从 {LLM_GPU_UTIL} 提到 0.90，把整卡留给 KV/上下文（全家桶在 0.56–0.57 时 131072 启动失败过）")
+    LLM_GPU_UTIL = 0.90
+_order = ["llm", "embed", "rerank", "asr", "tts"]
+print("将启动的服务:", ", ".join(s for s in _order if s in WANTED), f"| LLM_GPU_UTIL={LLM_GPU_UTIL}")
 
 # ---------------- 工具函数 ----------------
 PROCS, SERVICES, STATUS, MEM_LOG = {}, {}, {}, []   # 进程 / 已就绪服务(给网关) / 每个服务的状态说明 / 显存记录
@@ -301,11 +335,15 @@ used0, _ = gpu_mem()
 if used0 > 2:
     print(f"⚠️ GPU 上已有 {used0:.1f} GiB 被占用（可能是上次没清理的进程）。建议先运行最底部清理 Cell，或重启运行时。")
 
-plan = [("大模型 Qwen4-35B-A3B-FP8", LLM_GPU_UTIL * TOTAL_GIB, "核心"),
-        ("向量 Qwen3-Embedding-4B", EMBED_GPU_UTIL * TOTAL_GIB, "核心"),
-        ("重排 Qwen3-Reranker-4B", RERANK_GPU_UTIL * TOTAL_GIB, "核心"),
-        ("语音识别 Qwen3-ASR-1.7B", ASR_GPU_UTIL * TOTAL_GIB if ENABLE_ASR else 0, "可选"),
-        ("配音 CosyVoice3（PyTorch，实际占用）", 4.5 if ENABLE_TTS else 0, "可选")]
+plan = [("大模型 Qwen4-35B-A3B-FP8", LLM_GPU_UTIL * TOTAL_GIB, "核心")]
+if "embed" in WANTED:
+    plan.append(("向量 Qwen3-Embedding-4B", EMBED_GPU_UTIL * TOTAL_GIB, "核心"))
+if "rerank" in WANTED:
+    plan.append(("重排 Qwen3-Reranker-4B", RERANK_GPU_UTIL * TOTAL_GIB, "核心"))
+if "asr" in WANTED:
+    plan.append(("语音识别 Qwen3-ASR-1.7B", ASR_GPU_UTIL * TOTAL_GIB, "可选"))
+if "tts" in WANTED:
+    plan.append(("配音 CosyVoice3（PyTorch，实际占用）", 4.5, "可选"))
 print("\n显存预算（GiB）：")
 for n, g, kind in plan:
     print(f"  {n:<36} {g:5.1f}  [{kind}]")
@@ -333,9 +371,14 @@ def hf_size_gb(repo):
     except Exception as e:
         print("  (无法从 HF API 获取大小:", repo, e, ")")
         return None
-sizes = {r: hf_size_gb(r) for r in [LLM_ID, EMBED_ID, RERANK_ID] + ([ASR_ID] if ENABLE_ASR else []) + ([TTS_ID] if ENABLE_TTS else [])}
+_repos = [LLM_ID]
+if "embed" in WANTED: _repos.append(EMBED_ID)
+if "rerank" in WANTED: _repos.append(RERANK_ID)
+if "asr" in WANTED: _repos.append(ASR_ID)
+if "tts" in WANTED: _repos.append(TTS_ID)
+sizes = {r: hf_size_gb(r) for r in _repos}
 print("仓库大小(GB):", {k: (round(v, 1) if v else None) for k, v in sizes.items()})
-need_disk = sum(v or 10 for v in sizes.values()) + 35
+need_disk = sum(v or 10 for v in sizes.values()) + (20 if WANTED <= {"llm"} else 35)
 free_gb = shutil.disk_usage("/content").free / 1e9
 print(f"/content 剩余 {free_gb:.0f} GB，需要约 {need_disk:.0f} GB")
 if free_gb < need_disk:
@@ -367,7 +410,7 @@ if wheel:
     spec, extra = [wheel], []
 else:
     spec, extra = ["vllm"], ["--extra-index-url", "https://wheels.vllm.ai/nightly", "--prerelease", "allow"]
-AUDIO_DEPS = ["av", "scipy", "soundfile", "soxr", "librosa", "mistral_common[audio]"]   # = vllm[audio]
+AUDIO_DEPS = ["av", "scipy", "soundfile", "soxr", "librosa", "mistral_common[audio]"] if (ENABLE_ASR or ENABLE_TTS) else []   # = vllm[audio]
 run([sys.executable, "-m", "uv", "pip", "install", "--python", VLLM_PY, "-U", *spec, *AUDIO_DEPS,
      "hf_transfer", "huggingface_hub", "--torch-backend=auto", *extra])
 run([VLLM_PY, "-c", "import vllm, torch; print('vllm', vllm.__version__, '| torch', torch.__version__, '| cuda', torch.version.cuda)"])
@@ -378,7 +421,7 @@ print("模块检查:", chk.stdout.strip(), chk.stderr[-500:])
 mods = json.loads(chk.stdout.strip().splitlines()[-1])
 if not (mods["vllm.tool_parsers.qwen4_engine_tool_parser"] and mods["vllm.reasoning.qwen4_engine_reasoning_parser"]):
     raise RuntimeError("安装的 vLLM 不含 Qwen4 的 tool/reasoning parser（版本太旧），请让 VLLM_WHEEL_URL 留空重跑本 Cell。")
-if not mods["vllm.model_executor.models.qwen3_asr"]:
+if ENABLE_ASR and not mods["vllm.model_executor.models.qwen3_asr"]:
     print("⚠️ 这个 vLLM 不含 Qwen3-ASR，语音识别会直接走 faster-whisper 备用方案。")
 print("vLLM 已安装 ✅")
 
@@ -389,7 +432,7 @@ run([sys.executable, "-m", "uv", "pip", "install", "--python", f"{VENV_GW}/bin/p
 if shutil.which("cloudflared") is None:
     run("curl -fsSL -o /usr/local/bin/cloudflared https://github.com/cloudflare/cloudflared/releases/latest/download/cloudflared-linux-amd64 && chmod +x /usr/local/bin/cloudflared")
 run(["cloudflared", "--version"])
-if shutil.which("ffmpeg") is None:
+if (ENABLE_ASR or ENABLE_TTS) and shutil.which("ffmpeg") is None:
     run("apt-get -qq update && apt-get -qq install -y ffmpeg")
 print("网关环境与 cloudflared 已就绪 ✅")
 ''')
@@ -457,7 +500,12 @@ def download(repo, local_dir, allow=None, ignore=None):
     run([VLLM_PY, "-c", script], env=dl_env)
     print(f"  {repo}: {(time.time() - t0) / 60:.1f} 分钟")
 
-for repo, d in [(LLM_ID, LLM_DIR), (EMBED_ID, EMBED_DIR), (RERANK_ID, RERANK_DIR)]:
+_core_dl = [(LLM_ID, LLM_DIR)]
+if "embed" in WANTED:
+    _core_dl.append((EMBED_ID, EMBED_DIR))
+if "rerank" in WANTED:
+    _core_dl.append((RERANK_ID, RERANK_DIR))
+for repo, d in _core_dl:
     download(repo, d)                      # 核心：失败直接报错
 ASR_DL_OK = TTS_DL_OK = False
 if ENABLE_ASR:
@@ -575,17 +623,23 @@ def start_core_pool(name, mdir_, served, port, util, args):
         raise RuntimeError(f"{name} 启动失败（{why}），见上方日志。它是核心服务，已停止部署。可把 {name.upper()}_GPU_UTIL 调大一点或把 LLM_GPU_UTIL 调小后重跑 ⑦⑧。")
     return quant
 
-q = start_core_pool("embed", EMBED_DIR, EMBED_NAME, PORTS["embed"], EMBED_GPU_UTIL, EMBED_ARGS)
-SERVICES["embed"] = {"id": EMBED_NAME, "role": "embed", "port": PORTS["embed"], "backend_model": EMBED_NAME, "core": True,
-                     "aliases": ["text-embedding-3-small"], "root": EMBED_ID, "endpoint": "/v1/embeddings"}
-STATUS["embed"] = "运行中" + ("（FP8 量化）" if q else "")
-show_gpu("向量启动后")
+if "embed" in WANTED:
+    q = start_core_pool("embed", EMBED_DIR, EMBED_NAME, PORTS["embed"], EMBED_GPU_UTIL, EMBED_ARGS)
+    SERVICES["embed"] = {"id": EMBED_NAME, "role": "embed", "port": PORTS["embed"], "backend_model": EMBED_NAME, "core": True,
+                         "aliases": ["text-embedding-3-small"], "root": EMBED_ID, "endpoint": "/v1/embeddings"}
+    STATUS["embed"] = "运行中" + ("（FP8 量化）" if q else "")
+    show_gpu("向量启动后")
+else:
+    STATUS["embed"] = "跳过：未在 SERVICES_SET 中"
 
-q = start_core_pool("rerank", RERANK_DIR, RERANK_NAME, PORTS["rerank"], RERANK_GPU_UTIL, RERANK_ARGS)
-SERVICES["rerank"] = {"id": RERANK_NAME, "role": "rerank", "port": PORTS["rerank"], "backend_model": RERANK_NAME, "core": True,
-                      "root": RERANK_ID, "endpoint": "/v1/rerank"}
-STATUS["rerank"] = "运行中" + ("（FP8 量化）" if q else "")
-show_gpu("重排启动后")
+if "rerank" in WANTED:
+    q = start_core_pool("rerank", RERANK_DIR, RERANK_NAME, PORTS["rerank"], RERANK_GPU_UTIL, RERANK_ARGS)
+    SERVICES["rerank"] = {"id": RERANK_NAME, "role": "rerank", "port": PORTS["rerank"], "backend_model": RERANK_NAME, "core": True,
+                          "root": RERANK_ID, "endpoint": "/v1/rerank"}
+    STATUS["rerank"] = "运行中" + ("（FP8 量化）" if q else "")
+    show_gpu("重排启动后")
+else:
+    STATUS["rerank"] = "跳过：未在 SERVICES_SET 中"
 ''')
 
 md(r"""
@@ -805,32 +859,38 @@ except Exception as e:
     record("工具调用", False, repr(e)[:200])
 
 # 3) 向量
-try:
-    import numpy as np
-    texts = ["吉隆坡的双子塔晚上很漂亮", "Petronas 双子塔夜景非常美", "今天股市大跌，科技股领跌"]
-    j = requests.post(f"{BASE_URL}/embeddings", headers=H, json={"model": EMBED_NAME, "input": texts}, timeout=60).json()
-    V = np.array([d["embedding"] for d in sorted(j["data"], key=lambda d: d["index"])])
-    V = V / np.linalg.norm(V, axis=1, keepdims=True)
-    s01, s02 = float(V[0] @ V[1]), float(V[0] @ V[2])
-    EMBED_DIM = V.shape[1]
-    record("向量维度 + 语义", EMBED_DIM == 2560 and s01 > s02, f"dims={EMBED_DIM} | 相似句 {s01:.3f} > 无关句 {s02:.3f}")
-    j = requests.post(f"{BASE_URL}/embeddings", headers=H, json={"model": EMBED_NAME, "input": texts[:1], "dimensions": 1024}, timeout=60).json()
-    record("向量 dimensions=1024 截断（可选）", len(j["data"][0]["embedding"]) == 1024 if "data" in j else None, str(j.get("error", ""))[:120])
-except Exception as e:
-    record("向量", False, repr(e)[:200])
+if "embed" in SERVICES:
+    try:
+        import numpy as np
+        texts = ["吉隆坡的双子塔晚上很漂亮", "Petronas 双子塔夜景非常美", "今天股市大跌，科技股领跌"]
+        j = requests.post(f"{BASE_URL}/embeddings", headers=H, json={"model": EMBED_NAME, "input": texts}, timeout=60).json()
+        V = np.array([d["embedding"] for d in sorted(j["data"], key=lambda d: d["index"])])
+        V = V / np.linalg.norm(V, axis=1, keepdims=True)
+        s01, s02 = float(V[0] @ V[1]), float(V[0] @ V[2])
+        EMBED_DIM = V.shape[1]
+        record("向量维度 + 语义", EMBED_DIM == 2560 and s01 > s02, f"dims={EMBED_DIM} | 相似句 {s01:.3f} > 无关句 {s02:.3f}")
+        j = requests.post(f"{BASE_URL}/embeddings", headers=H, json={"model": EMBED_NAME, "input": texts[:1], "dimensions": 1024}, timeout=60).json()
+        record("向量 dimensions=1024 截断（可选）", len(j["data"][0]["embedding"]) == 1024 if "data" in j else None, str(j.get("error", ""))[:120])
+    except Exception as e:
+        record("向量", False, repr(e)[:200])
+else:
+    record("向量", None, STATUS.get("embed", "未启动"))
 
 # 4) 重排
-try:
-    docs = ["亚罗街（Jalan Alor）是吉隆坡最有名的夜间美食街，烤鸡翅、沙爹和榴莲摊一直开到深夜。",
-            "Python 的列表推导式可以让代码更简洁。",
-            "北京故宫每周一闭馆，需要提前在网上预约门票。",
-            "茨厂街夜市有很多小吃摊，可以吃到猪肠粉、炒粿条和凉茶。"]
-    j = requests.post(f"{BASE_URL}/rerank", headers=H, json={"model": RERANK_NAME, "query": "吉隆坡晚上去哪里吃路边摊美食？",
-                      "documents": docs, "return_documents": False}, timeout=60).json()
-    order = [(x["index"], round(x["relevance_score"], 3)) for x in j["results"]]
-    record("中文重排排序", {order[0][0], order[1][0]} == {0, 3} and order[1][1] > order[2][1], f"(文档序号, 分数) = {order}")
-except Exception as e:
-    record("中文重排", False, repr(e)[:200])
+if "rerank" in SERVICES:
+    try:
+        docs = ["亚罗街（Jalan Alor）是吉隆坡最有名的夜间美食街，烤鸡翅、沙爹和榴莲摊一直开到深夜。",
+                "Python 的列表推导式可以让代码更简洁。",
+                "北京故宫每周一闭馆，需要提前在网上预约门票。",
+                "茨厂街夜市有很多小吃摊，可以吃到猪肠粉、炒粿条和凉茶。"]
+        j = requests.post(f"{BASE_URL}/rerank", headers=H, json={"model": RERANK_NAME, "query": "吉隆坡晚上去哪里吃路边摊美食？",
+                          "documents": docs, "return_documents": False}, timeout=60).json()
+        order = [(x["index"], round(x["relevance_score"], 3)) for x in j["results"]]
+        record("中文重排排序", {order[0][0], order[1][0]} == {0, 3} and order[1][1] > order[2][1], f"(文档序号, 分数) = {order}")
+    except Exception as e:
+        record("中文重排", False, repr(e)[:200])
+else:
+    record("中文重排", None, STATUS.get("rerank", "未启动"))
 
 # 5) 配音  6) 语音识别回环
 TTS_TEXT = "大家好，欢迎来到吉隆坡。今晚我们去亚罗街吃沙爹和烤鸡翅。"
@@ -882,8 +942,9 @@ save_state(acceptance=[(n, ok) for n, ok, _ in RESULTS])
 md("## ⑬ 交付信息（可直接复制；Key 只在这里打印，请勿贴到聊天里）")
 code(r'''
 asr_model = SERVICES.get("asr", {}).get("id")
-roles = [("大模型（带思考）", LLM_NAME, "/v1/chat/completions"), ("大模型（不思考，快）", LLM_FAST_NAME, "/v1/chat/completions"),
-         ("向量", EMBED_NAME, "/v1/embeddings"), ("重排", RERANK_NAME, "/v1/rerank")]
+roles = [("大模型（带思考）", LLM_NAME, "/v1/chat/completions"), ("大模型（不思考，快）", LLM_FAST_NAME, "/v1/chat/completions")]
+if "embed" in SERVICES: roles.append(("向量", EMBED_NAME, "/v1/embeddings"))
+if "rerank" in SERVICES: roles.append(("重排", RERANK_NAME, "/v1/rerank"))
 if asr_model: roles.append(("语音识别", asr_model, "/v1/audio/transcriptions"))
 if "tts" in SERVICES: roles.append(("中文配音", TTS_NAME, "/v1/audio/speech"))
 print("=" * 78)
@@ -892,7 +953,7 @@ print("API Key  :", API_KEY, "   （也保存在 Colab 的", KEY_FILE, "）")
 print(f"大模型上下文上限: {LLM_MAX_LEN} tokens")
 for n, m_, p in roles:
     print(f"  {n:<14} model={m_:<26} {p}")
-for k in ("asr", "tts"):
+for k in ("embed", "rerank", "asr", "tts"):
     if k not in SERVICES: print(f"  （{k} 未上线：{STATUS.get(k)}）")
 print("=" * 78)
 
@@ -906,10 +967,15 @@ client = OpenAI(base_url=BASE_URL, api_key=API_KEY)
 r = client.chat.completions.create(model="{LLM_FAST_NAME}", messages=[{{"role": "user", "content": "你好"}}])
 print(r.choices[0].message.content)
 
+"""
+if "embed" in SERVICES:
+    py += f"""
 # 2) 向量（默认 2560 维；批量时建议传 dimensions=1024 截断，隧道上传输更快）
 e = client.embeddings.create(model="{EMBED_NAME}", input=["吉隆坡美食", "亚罗街夜市"], dimensions=1024)
 print(len(e.data[0].embedding))
-
+"""
+if "rerank" in SERVICES:
+    py += f"""
 # 3) 重排（Cohere/Jina 格式）
 rr = requests.post(BASE_URL + "/rerank", headers={{"Authorization": "Bearer " + API_KEY}},
                    json={{"model": "{RERANK_NAME}", "query": "吉隆坡哪里好吃", "documents": ["亚罗街夜市", "Python 教程"]}}).json()
@@ -933,9 +999,11 @@ env_lines = ["# ---- 环境变量块：给任何支持 OpenAI 兼容接口的应
              "# 注：Cloudflare 临时隧道对单个非流式请求约 100 秒超时，所以客户端超时请设在 100 秒以内，长任务用 stream=true",
              f"OPENAI_BASE_URL={BASE_URL}",
              "OPENAI_API_KEY=<COLAB_API_KEY>",
-             f"CHAT_MODEL={LLM_FAST_NAME}          # 不思考、低延迟；要思考用 {LLM_NAME} 并传 reasoning_effort=low/high",
-             f"EMBEDDING_MODEL={EMBED_NAME}        # 2560 维；批量请求建议传 dimensions=1024 或更小，隧道上传输更快",
-             f"RERANK_MODEL={RERANK_NAME}          # POST {BASE_URL}/rerank（Cohere/Jina 格式）"]
+             f"CHAT_MODEL={LLM_FAST_NAME}          # 不思考、低延迟；要思考用 {LLM_NAME} 并传 reasoning_effort=low/high"]
+if "embed" in SERVICES:
+    env_lines.append(f"EMBEDDING_MODEL={EMBED_NAME}        # 2560 维；批量请求建议传 dimensions=1024 或更小，隧道上传输更快")
+if "rerank" in SERVICES:
+    env_lines.append(f"RERANK_MODEL={RERANK_NAME}          # POST {BASE_URL}/rerank（Cohere/Jina 格式）")
 if "tts" in SERVICES:
     env_lines.append(f"TTS_MODEL={TTS_NAME}")
 if asr_model:
@@ -969,7 +1037,7 @@ def gpu_line():
         return "GPU: " + o
 
 print(f"保活开始。Base URL: {BASE_URL}（中断本 Cell 不会停止服务；要停止请运行最底部清理 Cell）")
-CRITICAL = ("gateway", "tunnel", "llm", "embed", "rerank")
+CRITICAL = ("gateway", "tunnel", "llm") + tuple(k for k in ("embed", "rerank") if k in SERVICES)
 warned = set()
 try:
     while True:
@@ -1046,15 +1114,20 @@ if PROFILE == "a100":
     from a100_profile import apply_a100_profile
     apply_a100_profile(_cell, _sub)
 
+if SERVICES_PROFILE == "llm":
+    from llm_only_profile import apply_llm_only_profile
+    apply_llm_only_profile(_cell, _sub, PROFILE)
+
+nb_name = f"deploy_llm_{PROFILE}.ipynb" if SERVICES_PROFILE == "llm" else f"deploy_stack_{PROFILE}.ipynb"
 nb["cells"] = cells
 nb["metadata"] = {
     "accelerator": "GPU",
-    "colab": {"name": f"deploy_stack_{PROFILE}.ipynb", "provenance": [], "gpuType": PROFILE.upper(), "machine_shape": "hm"},
+    "colab": {"name": nb_name, "provenance": [], "gpuType": PROFILE.upper(), "machine_shape": "hm"},
     "kernelspec": {"display_name": "Python 3", "name": "python3"},
     "language_info": {"name": "python"},
 }
 nbf.validate(nb)
 os.makedirs(NB_DIR, exist_ok=True)
-out = os.path.join(NB_DIR, f"deploy_stack_{PROFILE}.ipynb")
+out = os.path.join(NB_DIR, nb_name)
 nbf.write(nb, out)
 print("wrote", out, len(cells), "cells")
