@@ -1,0 +1,175 @@
+{
+ "id": "jiangnan_watertown",
+ "title": "Jiangnan water town",
+ "title_zh": "江南水乡（汉服风）",
+ "seed": 202,
+ "character": "A 22-year-old Chinese woman with classical Eastern beauty: a soft oval face with delicate natural features, gentle almond-shaped eyes with natural double eyelids, softly arched natural brows, a small straight nose, naturally rosy lips, fair warm-toned skin with a healthy natural glow, long black hair in a loose low bun with a simple jade hairpin, graceful posture",
+ "outfit": "a light Ming-style hanfu-inspired outfit: a pale celadon-green short jacket with subtle embroidery over a long white pleated mamian skirt",
+ "style": "Candid photograph, shot on a full-frame camera with a 50mm lens, soft natural light, true-to-life skin with fine pores and subtle texture, natural light makeup, realistic anatomy and natural relaxed hands, unretouched, gentle film-like color grading, shallow depth of field, photorealistic",
+ "motion_style": "Realistic natural motion at normal speed, subtle breathing and natural blinking, soft natural expression, smooth cinematic camera, face and hands stay stable and consistent",
+ "negative": "色调艳丽，过曝，静态，细节模糊不清，字幕，风格，作品，画作，画面，静止，整体发灰，最差质量，低质量，JPEG压缩残留，丑陋的，残缺的，多余的手指，画得不好的手部，画得不好的脸部，畸形的，毁容的，形态畸形的肢体，手指融合，静止不动的画面，杂乱的背景，三条腿，背景人很多，倒着走，塑料感皮肤，蜡像感，过度磨皮，浓妆，网红脸，大眼特效，五官变形，面部扭曲，表情僵硬，眼神呆滞，人物身份变化，换脸，慢动作，画面闪烁，卡通，动漫，3D渲染，CG感，过饱和，水印，文字",
+ "preview": [
+  "s01",
+  "s04",
+  "s08",
+  "s15"
+ ],
+ "shots": [
+  {
+   "id": "s01",
+   "seconds": 5,
+   "scene": "Early morning mist over a Jiangnan water town, she stands on an arched stone bridge, white walls and black-tiled roofs along the canal, wide shot",
+   "motion": "Mist drifts over the water, she walks slowly onto the bridge, camera glides forward"
+  },
+  {
+   "id": "s02",
+   "seconds": 5,
+   "scene": "Medium shot of her on the stone bridge holding an oil-paper umbrella, soft overcast light",
+   "motion": "She turns the umbrella slowly and looks down at the canal, sleeve moving gently"
+  },
+  {
+   "id": "s03",
+   "seconds": 5,
+   "scene": "Close-up portrait of her under the oil-paper umbrella, misty canal behind",
+   "motion": "She raises her eyes to the camera and gives a soft, shy smile, natural blink"
+  },
+  {
+   "id": "s04",
+   "seconds": 5,
+   "scene": "She walks along a narrow stone lane between white walls with a black-tiled roof edge, light drizzle, full body shot",
+   "motion": "She walks gracefully toward the camera, raindrops falling from the eaves, camera tracks backward"
+  },
+  {
+   "id": "s05",
+   "seconds": 5,
+   "scene": "She sits in a small wooden boat on the canal, a boatman rowing at the back, wide shot",
+   "motion": "The boat glides slowly along the canal, ripples spreading, she trails her fingers near the water"
+  },
+  {
+   "id": "s06",
+   "seconds": 5,
+   "scene": "Medium close-up of her in the boat looking at the old houses passing by",
+   "motion": "She turns her head slowly, watching the houses, soft breeze moving loose strands of hair"
+  },
+  {
+   "id": "s07",
+   "seconds": 5,
+   "scene": "She stands at a wooden window of an old house, red lanterns hanging outside, medium shot",
+   "motion": "She pushes the wooden window open and leans out slightly, smiling at the canal"
+  },
+  {
+   "id": "s08",
+   "seconds": 5,
+   "scene": "She sits at a table in an old teahouse by the canal pouring tea from a small clay teapot, medium close-up",
+   "motion": "She pours tea gently into a small cup, steam rising, then lifts the cup with both hands"
+  },
+  {
+   "id": "s09",
+   "seconds": 5,
+   "scene": "Close-up of her face as she smells the tea, warm window light",
+   "motion": "She breathes in the tea's aroma, eyes half closed, then opens them with a calm smile"
+  },
+  {
+   "id": "s10",
+   "seconds": 5,
+   "scene": "She visits a silk embroidery workshop, hoops of embroidery on the table, medium shot",
+   "motion": "She leans in to look at an embroidery piece, gently touches the silk, curious expression"
+  },
+  {
+   "id": "s11",
+   "seconds": 5,
+   "scene": "She walks past a row of hanging indigo-dyed cloth in a courtyard, wide shot",
+   "motion": "The long blue cloths sway in the breeze, she walks between them, camera tracks sideways"
+  },
+  {
+   "id": "s12",
+   "seconds": 5,
+   "scene": "Medium shot of her standing between the indigo cloths, light filtering through",
+   "motion": "She lifts a cloth aside with one hand and looks through, a playful smile"
+  },
+  {
+   "id": "s13",
+   "seconds": 5,
+   "scene": "She sits on the stone steps by the canal feeding fish, koi in the water, medium shot",
+   "motion": "She tosses a few crumbs into the water, fish gather, she smiles"
+  },
+  {
+   "id": "s14",
+   "seconds": 5,
+   "scene": "She stands under a willow tree by the water, branches swaying, full body shot",
+   "motion": "Willow branches sway around her, she reaches up and lightly touches a branch"
+  },
+  {
+   "id": "s15",
+   "seconds": 5,
+   "scene": "Close-up of her under the willow, soft green light on her face",
+   "motion": "She turns toward the camera, wind moving the willow and her hair, gentle smile"
+  },
+  {
+   "id": "s16",
+   "seconds": 5,
+   "scene": "She walks across a long covered corridor (langqiao) along the canal, wooden pillars, wide shot",
+   "motion": "She walks slowly through the corridor, the camera moves alongside past the pillars"
+  },
+  {
+   "id": "s17",
+   "seconds": 5,
+   "scene": "She buys a small paper fan from an elderly craftsman at a stall, medium shot",
+   "motion": "She opens the fan, admires the painted landscape and nods thanks"
+  },
+  {
+   "id": "s18",
+   "seconds": 5,
+   "scene": "Medium close-up of her fanning herself gently with the paper fan by the canal",
+   "motion": "She fans slowly, looks across the water, a peaceful expression"
+  },
+  {
+   "id": "s19",
+   "seconds": 5,
+   "scene": "Late afternoon, she sits by a round moon gate in a classical garden, bamboo behind, medium shot",
+   "motion": "Bamboo leaves sway, she turns her head toward the moon gate, slow push-in"
+  },
+  {
+   "id": "s20",
+   "seconds": 5,
+   "scene": "She walks through the moon gate into the garden, wide shot",
+   "motion": "She steps through the round gate gracefully, skirt moving, camera follows from behind"
+  },
+  {
+   "id": "s21",
+   "seconds": 5,
+   "scene": "She stands on a garden pavilion over a lotus pond at golden hour, wide shot",
+   "motion": "Golden light glows on the water, she rests her hands on the railing and looks at the pond"
+  },
+  {
+   "id": "s22",
+   "seconds": 5,
+   "scene": "Close-up of her face in golden light at the pavilion",
+   "motion": "She looks into the distance, a soft breeze, then smiles gently"
+  },
+  {
+   "id": "s23",
+   "seconds": 5,
+   "scene": "Dusk in the water town, red lanterns lit along the canal, she stands on a bridge, wide shot",
+   "motion": "Lanterns glow and reflect on the water, she walks slowly across the bridge"
+  },
+  {
+   "id": "s24",
+   "seconds": 5,
+   "scene": "She releases a small paper lantern boat onto the canal at dusk, medium shot",
+   "motion": "She kneels and gently places the floating lantern on the water, it drifts away"
+  },
+  {
+   "id": "s25",
+   "seconds": 5,
+   "scene": "Close-up of her watching the floating lantern, warm candlelight on her face",
+   "motion": "She watches the lantern drift away with a calm, hopeful smile, reflections in her eyes"
+  },
+  {
+   "id": "s26",
+   "seconds": 5,
+   "scene": "Night over the water town, her silhouette on the bridge with lanterns reflected in the canal, wide shot",
+   "motion": "The camera pulls back slowly, lantern reflections ripple, she stays still on the bridge"
+  }
+ ]
+}

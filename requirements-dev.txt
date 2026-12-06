@@ -10,3 +10,4 @@ jinja2
 nbformat
 pyflakes
 ipython
+aiohttp>=3.11

@@ -1,0 +1,175 @@
+{
+ "id": "modern_city",
+ "title": "A day in Shanghai",
+ "title_zh": "上海的一天（现代都市）",
+ "seed": 101,
+ "character": "A 24-year-old Chinese woman with a soft oval face with delicate natural features, gentle almond-shaped eyes with natural double eyelids, softly arched natural brows, a small straight nose, naturally rosy lips, fair warm-toned skin with a healthy natural glow, long straight black hair with a few loose strands, slim and graceful, a warm natural smile",
+ "outfit": "a cream oversized knit sweater, light-blue straight-leg jeans, white sneakers and small silver earrings",
+ "style": "Candid photograph, shot on a full-frame camera with a 50mm lens, soft natural light, true-to-life skin with fine pores and subtle texture, natural light makeup, realistic anatomy and natural relaxed hands, unretouched, gentle film-like color grading, shallow depth of field, photorealistic",
+ "motion_style": "Realistic natural motion at normal speed, subtle breathing and natural blinking, soft natural expression, smooth cinematic camera, face and hands stay stable and consistent",
+ "negative": "色调艳丽，过曝，静态，细节模糊不清，字幕，风格，作品，画作，画面，静止，整体发灰，最差质量，低质量，JPEG压缩残留，丑陋的，残缺的，多余的手指，画得不好的手部，画得不好的脸部，畸形的，毁容的，形态畸形的肢体，手指融合，静止不动的画面，杂乱的背景，三条腿，背景人很多，倒着走，塑料感皮肤，蜡像感，过度磨皮，浓妆，网红脸，大眼特效，五官变形，面部扭曲，表情僵硬，眼神呆滞，人物身份变化，换脸，慢动作，画面闪烁，卡通，动漫，3D渲染，CG感，过饱和，水印，文字",
+ "preview": [
+  "s02",
+  "s05",
+  "s09",
+  "s21"
+ ],
+ "shots": [
+  {
+   "id": "s01",
+   "seconds": 5,
+   "scene": "Morning on the Bund in Shanghai, she stands by the riverside railing, Lujiazui skyline across the Huangpu River in soft haze, medium shot",
+   "motion": "She turns her head from the river toward the camera and smiles softly, hair moving in the breeze, slow push-in"
+  },
+  {
+   "id": "s02",
+   "seconds": 5,
+   "scene": "Close-up portrait of her face by the Huangpu River in soft morning light, skyline blurred behind",
+   "motion": "She looks off camera, then gently meets the lens, a small natural smile, wind lifting a few strands of hair"
+  },
+  {
+   "id": "s03",
+   "seconds": 5,
+   "scene": "She walks along a quiet plane-tree-lined street in the former French Concession, autumn leaves, old brick villas, full body shot",
+   "motion": "She walks toward the camera at a relaxed pace, leaves drifting down, camera tracks backward"
+  },
+  {
+   "id": "s04",
+   "seconds": 5,
+   "scene": "She waits at a small corner cafe counter with a barista behind, warm interior light, medium shot",
+   "motion": "She takes a paper cup of coffee with both hands and nods thanks, steam rising, slight camera drift"
+  },
+  {
+   "id": "s05",
+   "seconds": 5,
+   "scene": "Close-up of her by the cafe window holding a coffee cup, street reflections on the glass",
+   "motion": "She lifts the cup, takes a small sip and lowers it, looking out of the window, natural blink"
+  },
+  {
+   "id": "s06",
+   "seconds": 5,
+   "scene": "She rides a shared bicycle down a calm tree-lined lane, dappled sunlight, medium tracking shot",
+   "motion": "She pedals steadily forward, hair flowing, sunlight flickering through leaves, camera tracks alongside"
+  },
+  {
+   "id": "s07",
+   "seconds": 5,
+   "scene": "She browses records in a small vintage record shop, wooden shelves, warm light, medium shot",
+   "motion": "She flips slowly through records, pulls one out and looks at the cover, slight smile"
+  },
+  {
+   "id": "s08",
+   "seconds": 5,
+   "scene": "Over-the-shoulder shot of her in a quiet Shanghai alley lane (lilong) with laundry lines and potted plants",
+   "motion": "She walks slowly into the lane and glances back over her shoulder, camera follows"
+  },
+  {
+   "id": "s09",
+   "seconds": 5,
+   "scene": "She sits at a small table in a local dumpling shop, a bamboo steamer of xiaolongbao in front of her, medium close-up",
+   "motion": "She lifts a dumpling carefully with chopsticks onto a spoon and smiles, steam rising"
+  },
+  {
+   "id": "s10",
+   "seconds": 5,
+   "scene": "She stands in a bright modern art gallery looking at a large abstract painting, white walls, wide shot",
+   "motion": "She steps slowly closer to the painting, head tilted, camera slides sideways"
+  },
+  {
+   "id": "s11",
+   "seconds": 5,
+   "scene": "Close-up of her face in the gallery lit by soft skylight, thoughtful expression",
+   "motion": "She looks at the artwork, then turns toward the camera with a gentle smile"
+  },
+  {
+   "id": "s12",
+   "seconds": 5,
+   "scene": "She walks across a pedestrian bridge with city traffic below, afternoon light, medium shot",
+   "motion": "She walks across the bridge, light breeze in her hair, camera tracks with her"
+  },
+  {
+   "id": "s13",
+   "seconds": 5,
+   "scene": "She sits on a bench in a small park with old men playing chess in the background, autumn trees, medium shot",
+   "motion": "She watches the chess game, laughs softly, tucks her hair behind her ear"
+  },
+  {
+   "id": "s14",
+   "seconds": 5,
+   "scene": "She stands on the metro platform as a train arrives, motion-blurred train, medium shot",
+   "motion": "The train rushes in behind her, her hair moves in the gust, she looks up calmly"
+  },
+  {
+   "id": "s15",
+   "seconds": 5,
+   "scene": "Inside a metro carriage, she holds a handrail and looks out of the window at passing lights, medium close-up",
+   "motion": "Lights slide across her face, she gently sways with the train, natural blink"
+  },
+  {
+   "id": "s16",
+   "seconds": 5,
+   "scene": "She stands at a flower stall choosing a small bouquet of white tulips, medium shot",
+   "motion": "She picks up the bouquet, smells the flowers and smiles, the vendor wraps paper in the background"
+  },
+  {
+   "id": "s17",
+   "seconds": 5,
+   "scene": "She walks out of the flower shop holding the tulips, golden afternoon light on the street",
+   "motion": "She walks forward holding the flowers, sunlight flaring softly, camera tracks backward"
+  },
+  {
+   "id": "s18",
+   "seconds": 5,
+   "scene": "She sits on stone steps by Suzhou Creek with old warehouses behind, late afternoon, wide shot",
+   "motion": "She sits down slowly, places the flowers beside her and looks at the water, gentle camera push-in"
+  },
+  {
+   "id": "s19",
+   "seconds": 5,
+   "scene": "Close-up of her face in warm golden-hour light by the creek",
+   "motion": "She closes her eyes for a moment, feels the breeze, then opens them and smiles"
+  },
+  {
+   "id": "s20",
+   "seconds": 5,
+   "scene": "She stands on a rooftop terrace at sunset, the city spreading behind her, medium shot",
+   "motion": "She leans on the railing and watches the sunset, hair moving in the wind, slow orbit"
+  },
+  {
+   "id": "s21",
+   "seconds": 5,
+   "scene": "Wide shot of her silhouette on the rooftop as the sky turns orange and pink over the skyline",
+   "motion": "The city lights begin to twinkle, she turns slightly toward the camera, slow pull-back"
+  },
+  {
+   "id": "s22",
+   "seconds": 5,
+   "scene": "She walks along the Bund at blue hour, illuminated historic buildings behind, medium shot",
+   "motion": "She strolls toward the camera, the lights of the buildings glowing, camera tracks backward"
+  },
+  {
+   "id": "s23",
+   "seconds": 5,
+   "scene": "Close-up of her at night with soft bokeh of city lights behind",
+   "motion": "She looks across the river at the lights and smiles softly, reflections in her eyes"
+  },
+  {
+   "id": "s24",
+   "seconds": 5,
+   "scene": "She sits in a cozy noodle shop at night with a bowl of noodles, warm light, medium shot",
+   "motion": "She blows on the noodles and takes a small bite, content expression, steam rising"
+  },
+  {
+   "id": "s25",
+   "seconds": 5,
+   "scene": "She walks down a quiet residential street at night under warm street lamps, full body shot",
+   "motion": "She walks slowly home, swinging the bouquet gently, camera follows from behind"
+  },
+  {
+   "id": "s26",
+   "seconds": 5,
+   "scene": "Medium close-up of her by her apartment window at night, city lights outside, holding a cup of tea",
+   "motion": "She sips tea, looks out at the city and smiles to herself, slow push-in"
+  }
+ ]
+}

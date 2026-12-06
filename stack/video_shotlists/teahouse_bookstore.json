@@ -1,0 +1,175 @@
+{
+ "id": "teahouse_bookstore",
+ "title": "Bookstore and teahouse",
+ "title_zh": "书店与茶馆（文艺）",
+ "seed": 303,
+ "character": "A 26-year-old Chinese woman with a gentle, intellectual beauty: a soft oval face with delicate natural features, gentle almond-shaped eyes with natural double eyelids, softly arched natural brows, a small straight nose, naturally rosy lips, fair warm-toned skin with a healthy natural glow, shoulder-length black hair with soft wispy bangs, calm graceful manner",
+ "outfit": "a modern qipao-inspired midi dress in muted indigo linen with a mandarin collar, under a cropped beige cardigan",
+ "style": "Candid photograph, shot on a full-frame camera with a 50mm lens, soft natural light, true-to-life skin with fine pores and subtle texture, natural light makeup, realistic anatomy and natural relaxed hands, unretouched, gentle film-like color grading, shallow depth of field, photorealistic",
+ "motion_style": "Realistic natural motion at normal speed, subtle breathing and natural blinking, soft natural expression, smooth cinematic camera, face and hands stay stable and consistent",
+ "negative": "色调艳丽，过曝，静态，细节模糊不清，字幕，风格，作品，画作，画面，静止，整体发灰，最差质量，低质量，JPEG压缩残留，丑陋的，残缺的，多余的手指，画得不好的手部，画得不好的脸部，畸形的，毁容的，形态畸形的肢体，手指融合，静止不动的画面，杂乱的背景，三条腿，背景人很多，倒着走，塑料感皮肤，蜡像感，过度磨皮，浓妆，网红脸，大眼特效，五官变形，面部扭曲，表情僵硬，眼神呆滞，人物身份变化，换脸，慢动作，画面闪烁，卡通，动漫，3D渲染，CG感，过饱和，水印，文字",
+ "preview": [
+  "s03",
+  "s07",
+  "s14",
+  "s22"
+ ],
+ "shots": [
+  {
+   "id": "s01",
+   "seconds": 5,
+   "scene": "Rainy morning, she walks up to an old independent bookstore with wooden doors and warm light inside, holding a transparent umbrella, medium shot",
+   "motion": "She closes the umbrella and shakes off the rain, then steps toward the door"
+  },
+  {
+   "id": "s02",
+   "seconds": 5,
+   "scene": "Inside the old bookstore, tall wooden shelves full of books, warm lamp light, wide shot",
+   "motion": "She walks slowly between the shelves, running her eyes along the spines, camera glides"
+  },
+  {
+   "id": "s03",
+   "seconds": 5,
+   "scene": "Close-up of her face between bookshelves, warm light",
+   "motion": "She tilts her head reading a book title, then a small smile appears"
+  },
+  {
+   "id": "s04",
+   "seconds": 5,
+   "scene": "She pulls a book from a high shelf, standing on her toes, medium shot",
+   "motion": "She reaches up, slides the book out carefully and opens it"
+  },
+  {
+   "id": "s05",
+   "seconds": 5,
+   "scene": "She sits in a worn leather armchair by a window reading, rain on the glass, medium shot",
+   "motion": "She turns a page slowly, rain streaks down the window, soft camera push-in"
+  },
+  {
+   "id": "s06",
+   "seconds": 5,
+   "scene": "Close-up of her reading, soft window light on her face",
+   "motion": "Her eyes move across the page, she smiles at something she reads, natural blink"
+  },
+  {
+   "id": "s07",
+   "seconds": 5,
+   "scene": "A shop cat walks across the bookstore table in front of her, medium shot",
+   "motion": "The cat steps closer, she reaches out and gently strokes its head, smiling"
+  },
+  {
+   "id": "s08",
+   "seconds": 5,
+   "scene": "She stands at the old wooden counter paying for two books, an elderly owner behind it, medium shot",
+   "motion": "She hands over the books, the owner wraps them in paper, she nods thanks"
+  },
+  {
+   "id": "s09",
+   "seconds": 5,
+   "scene": "She walks out of the bookstore under the eaves as the rain softens, medium shot",
+   "motion": "She hugs the wrapped books to her chest and looks up at the sky, camera tracks"
+  },
+  {
+   "id": "s10",
+   "seconds": 5,
+   "scene": "She walks along a wet stone street toward a traditional teahouse with wooden lattice windows, full body shot",
+   "motion": "She walks at a calm pace, puddles reflecting the light, camera follows"
+  },
+  {
+   "id": "s11",
+   "seconds": 5,
+   "scene": "Inside a quiet teahouse with wooden furniture, potted orchids and soft daylight, wide shot",
+   "motion": "She walks in and sits down at a table by the lattice window"
+  },
+  {
+   "id": "s12",
+   "seconds": 5,
+   "scene": "A tea master's tea tray in front of her with a gaiwan and small cups, medium shot",
+   "motion": "She warms the cups with hot water, steam rising, slow and careful movements"
+  },
+  {
+   "id": "s13",
+   "seconds": 5,
+   "scene": "Close-up of her hands and face as she pours tea from the gaiwan",
+   "motion": "She pours a thin stream of tea into the cup, steam curling, focused gentle expression"
+  },
+  {
+   "id": "s14",
+   "seconds": 5,
+   "scene": "Medium close-up of her holding a small teacup with both hands",
+   "motion": "She lifts the cup, breathes in the aroma and takes a small sip, eyes softening"
+  },
+  {
+   "id": "s15",
+   "seconds": 5,
+   "scene": "She looks out of the lattice window of the teahouse, rain-soaked garden outside, medium shot",
+   "motion": "She watches the rain, rests her chin on her hand, a peaceful smile"
+  },
+  {
+   "id": "s16",
+   "seconds": 5,
+   "scene": "She unwraps one of the books at the tea table, medium shot",
+   "motion": "She unfolds the paper and opens the book, smoothing the first page with her palm"
+  },
+  {
+   "id": "s17",
+   "seconds": 5,
+   "scene": "She writes in a notebook with a fountain pen at the tea table, medium close-up",
+   "motion": "She writes a few lines slowly, pauses to think, then continues"
+  },
+  {
+   "id": "s18",
+   "seconds": 5,
+   "scene": "A calligraphy corner in the teahouse with brushes and rice paper, she stands at the table, medium shot",
+   "motion": "She dips a brush into ink and writes a single stroke on the paper, calm focus"
+  },
+  {
+   "id": "s19",
+   "seconds": 5,
+   "scene": "Close-up of her face lit by soft daylight beside the calligraphy table",
+   "motion": "She looks at the finished character and smiles gently at the camera"
+  },
+  {
+   "id": "s20",
+   "seconds": 5,
+   "scene": "Afternoon sun breaks through, warm light fills the teahouse, wide shot",
+   "motion": "Sunbeams move across the room, she looks up as the light reaches her"
+  },
+  {
+   "id": "s21",
+   "seconds": 5,
+   "scene": "She walks through a small courtyard garden behind the teahouse with bamboo and a stone lantern, full body shot",
+   "motion": "She walks slowly along the stone path, bamboo swaying, camera tracks sideways"
+  },
+  {
+   "id": "s22",
+   "seconds": 5,
+   "scene": "Close-up of her in the courtyard with sunlight through bamboo leaves",
+   "motion": "Leaf shadows move across her face, she closes her eyes and smiles softly"
+  },
+  {
+   "id": "s23",
+   "seconds": 5,
+   "scene": "She sits on a wooden bench in the courtyard reading her new book, medium shot",
+   "motion": "She turns a page as a light breeze moves the bamboo behind her"
+  },
+  {
+   "id": "s24",
+   "seconds": 5,
+   "scene": "Golden hour, she leaves the teahouse and walks down an old street with warm shop lights, wide shot",
+   "motion": "She walks away from the camera, holding the books, lights turning on along the street"
+  },
+  {
+   "id": "s25",
+   "seconds": 5,
+   "scene": "Medium close-up of her pausing at a street corner at dusk, warm light",
+   "motion": "She turns back toward the camera and smiles, hair moving slightly"
+  },
+  {
+   "id": "s26",
+   "seconds": 5,
+   "scene": "Evening, she sits by her desk at home under a warm lamp with tea and the book, medium shot",
+   "motion": "She closes the book, rests her hand on it and looks out of the window, content"
+  }
+ ]
+}

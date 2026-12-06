@@ -1,0 +1,175 @@
+{
+ "id": "mountain_lake",
+ "title": "Mountains and lakes",
+ "title_zh": "山水之间（西湖与桂林）",
+ "seed": 404,
+ "character": "A 25-year-old Chinese woman with a fresh, natural Eastern beauty: a soft oval face with delicate natural features, gentle almond-shaped eyes with natural double eyelids, softly arched natural brows, a small straight nose, naturally rosy lips, fair warm-toned skin with a healthy natural glow, long black hair in a low ponytail with loose strands framing her face, slender and healthy",
+ "outfit": "a white linen shirt with rolled sleeves, a long flowing sage-green skirt and a light woven straw hat",
+ "style": "Candid photograph, shot on a full-frame camera with a 50mm lens, soft natural light, true-to-life skin with fine pores and subtle texture, natural light makeup, realistic anatomy and natural relaxed hands, unretouched, gentle film-like color grading, shallow depth of field, photorealistic",
+ "motion_style": "Realistic natural motion at normal speed, subtle breathing and natural blinking, soft natural expression, smooth cinematic camera, face and hands stay stable and consistent",
+ "negative": "色调艳丽，过曝，静态，细节模糊不清，字幕，风格，作品，画作，画面，静止，整体发灰，最差质量，低质量，JPEG压缩残留，丑陋的，残缺的，多余的手指，画得不好的手部，画得不好的脸部，畸形的，毁容的，形态畸形的肢体，手指融合，静止不动的画面，杂乱的背景，三条腿，背景人很多，倒着走，塑料感皮肤，蜡像感，过度磨皮，浓妆，网红脸，大眼特效，五官变形，面部扭曲，表情僵硬，眼神呆滞，人物身份变化，换脸，慢动作，画面闪烁，卡通，动漫，3D渲染，CG感，过饱和，水印，文字",
+ "preview": [
+  "s02",
+  "s06",
+  "s12",
+  "s19"
+ ],
+ "shots": [
+  {
+   "id": "s01",
+   "seconds": 5,
+   "scene": "Early morning at West Lake in Hangzhou, mist over the water, willows along the causeway, she walks along the lakeside path, wide shot",
+   "motion": "Mist drifts over the lake, she walks slowly along the path, camera glides forward"
+  },
+  {
+   "id": "s02",
+   "seconds": 5,
+   "scene": "Close-up portrait of her by West Lake in soft misty morning light, willow branches behind",
+   "motion": "She looks across the lake, then turns to the camera with a fresh, gentle smile"
+  },
+  {
+   "id": "s03",
+   "seconds": 5,
+   "scene": "She stands on a stone bridge on the Su Causeway, lotus leaves on the water, medium shot",
+   "motion": "She leans on the bridge railing looking at the lotus leaves, breeze moving her skirt"
+  },
+  {
+   "id": "s04",
+   "seconds": 5,
+   "scene": "She rows a small wooden boat on the calm lake, distant pagoda in the haze, wide shot",
+   "motion": "She rows slowly, ripples spreading across the still water, camera floats alongside"
+  },
+  {
+   "id": "s05",
+   "seconds": 5,
+   "scene": "Medium close-up of her in the boat resting the oars, morning light",
+   "motion": "She lifts her hat slightly and looks around at the lake, peaceful smile"
+  },
+  {
+   "id": "s06",
+   "seconds": 5,
+   "scene": "She walks through green Longjing tea terraces on a hillside, rows of tea bushes, wide shot",
+   "motion": "She walks between the tea rows, brushing the leaves lightly with her fingertips"
+  },
+  {
+   "id": "s07",
+   "seconds": 5,
+   "scene": "Close-up of her picking fresh tea leaves on the terrace",
+   "motion": "She plucks a tender tea leaf, looks at it and smiles, soft sunlight"
+  },
+  {
+   "id": "s08",
+   "seconds": 5,
+   "scene": "She stands at the top of the tea hill looking at the view, valley below, full body shot",
+   "motion": "Wind moves her skirt and hair, she holds her hat with one hand, slow orbit"
+  },
+  {
+   "id": "s09",
+   "seconds": 5,
+   "scene": "Guilin landscape: karst peaks along the Li River, she stands on a bamboo raft, wide shot",
+   "motion": "The raft drifts slowly down the river, mountains passing by, camera glides"
+  },
+  {
+   "id": "s10",
+   "seconds": 5,
+   "scene": "Medium shot of her sitting on the bamboo raft, karst peaks reflected in the river",
+   "motion": "She dips her hand in the water, watching ripples, gentle breeze"
+  },
+  {
+   "id": "s11",
+   "seconds": 5,
+   "scene": "Close-up of her on the river, soft light, misty peaks behind",
+   "motion": "She looks up at the mountains in wonder, then smiles at the camera"
+  },
+  {
+   "id": "s12",
+   "seconds": 5,
+   "scene": "She walks along a rice field path in a valley surrounded by karst hills, full body shot",
+   "motion": "She walks along the narrow path, rice stalks swaying in the wind, camera tracks behind"
+  },
+  {
+   "id": "s13",
+   "seconds": 5,
+   "scene": "She cycles along a country road through rice fields with mountains behind, wide shot",
+   "motion": "She rides past the camera at a relaxed pace, skirt fluttering"
+  },
+  {
+   "id": "s14",
+   "seconds": 5,
+   "scene": "She stops by an old stone village well under a big banyan tree, medium shot",
+   "motion": "She sets the bicycle aside, takes off her hat and fans herself with it, smiling"
+  },
+  {
+   "id": "s15",
+   "seconds": 5,
+   "scene": "She sits under the banyan tree eating a peach, dappled light, medium close-up",
+   "motion": "She takes a bite of the peach and laughs softly, leaves moving overhead"
+  },
+  {
+   "id": "s16",
+   "seconds": 5,
+   "scene": "She hikes up stone steps on a misty mountain with pine trees, wide shot",
+   "motion": "She climbs the steps steadily, mist rolling past the pines, camera follows"
+  },
+  {
+   "id": "s17",
+   "seconds": 5,
+   "scene": "She stands on a mountain viewpoint above a sea of clouds, full body shot",
+   "motion": "Clouds flow slowly below, she spreads her arms slightly to feel the wind"
+  },
+  {
+   "id": "s18",
+   "seconds": 5,
+   "scene": "Close-up of her face above the clouds, golden light",
+   "motion": "She breathes in deeply, eyes closed, then opens them with a bright natural smile"
+  },
+  {
+   "id": "s19",
+   "seconds": 5,
+   "scene": "Golden hour by a calm mountain lake, she sits on a rock at the water's edge, wide shot",
+   "motion": "The lake mirrors the sunset sky, she hugs her knees and watches the light"
+  },
+  {
+   "id": "s20",
+   "seconds": 5,
+   "scene": "Medium close-up of her at the lake in warm sunset light",
+   "motion": "She turns her head toward the camera, golden light on her face, loose hair moving"
+  },
+  {
+   "id": "s21",
+   "seconds": 5,
+   "scene": "She walks barefoot along the shallow lake shore holding her sandals, full body shot",
+   "motion": "She steps through the shallow water, small ripples, camera tracks alongside"
+  },
+  {
+   "id": "s22",
+   "seconds": 5,
+   "scene": "She skips a flat stone across the lake at sunset, medium shot",
+   "motion": "She throws the stone low across the water, it skips, she laughs"
+  },
+  {
+   "id": "s23",
+   "seconds": 5,
+   "scene": "Blue hour by the lake, she sits by a small campfire wrapped in a light shawl, medium shot",
+   "motion": "Firelight flickers on her face, she warms her hands, calm smile"
+  },
+  {
+   "id": "s24",
+   "seconds": 5,
+   "scene": "Close-up of her face lit by the campfire",
+   "motion": "She looks into the fire, then up at the sky, sparks drifting upward"
+  },
+  {
+   "id": "s25",
+   "seconds": 5,
+   "scene": "Night sky full of stars over the mountains, her silhouette sitting by the lake, wide shot",
+   "motion": "Stars shimmer slowly, the camera tilts up from her to the Milky Way"
+  },
+  {
+   "id": "s26",
+   "seconds": 5,
+   "scene": "Sunrise the next morning, she stands at the lakeside stretching as the first light hits the peaks, wide shot",
+   "motion": "She stretches her arms up, sunlight spreads over the mountains, slow push-in"
+  }
+ ]
+}
